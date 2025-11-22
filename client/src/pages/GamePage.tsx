@@ -30,6 +30,11 @@ const GamePage: React.FC = () => {
   const [isEndingGame, setIsEndingGame] = useState(false);
   const [gameTerminatedDialog, setGameTerminatedDialog] = useState(false);
 
+  // spectator chat (read-only)
+  const [chatMessages, setChatMessages] = useState<
+    { sender: string; message: string; timestamp: number }[]
+  >([]);
+
   useEffect(() => {
     if (!gameId) return;
 
@@ -68,6 +73,11 @@ const GamePage: React.FC = () => {
           }
         });
 
+        // spectator chat listener
+        socketService.onSpectatorChat((chat) => {
+          setChatMessages((prev) => [...prev, chat]);
+        });
+
       } catch (error) {
         console.error('Error initializing game:', error);
       } finally {
@@ -80,7 +90,8 @@ const GamePage: React.FC = () => {
     return () => {
       socketService.disconnect();
     };
-  }, [gameId]);
+  }, [gameId, navigate, currentPlayer]);
+
 
   // Check for game completion
   useEffect(() => {
@@ -182,6 +193,7 @@ const GamePage: React.FC = () => {
   }
 
   return (
+    <>
     <Box
       sx={{
         minHeight: '100vh',
@@ -499,6 +511,45 @@ const GamePage: React.FC = () => {
         </DialogActions>
       </Dialog>
     </Box>
+
+    {/* READ-ONLY SPECTATOR CHAT OVERLAY */}
+    <Box
+      sx={{
+        position: "fixed",
+        bottom: 10,
+        left: 10,
+        width: 260,
+        background: "rgba(0,0,0,0.65)",
+        color: "white",
+        borderRadius: 2,
+        p: 1.2,
+        display: "flex",
+        flexDirection: "column",
+        gap: 1,
+        zIndex: 2000,
+      }}
+    >
+      <Typography sx={{ fontSize: "0.9rem", fontWeight: 600 }}>
+        Spectator Chat
+      </Typography>
+
+      <Box
+        sx={{
+          height: 150,
+          overflowY: "auto",
+          background: "rgba(255,255,255,0.15)",
+          p: 1,
+          borderRadius: 1
+        }}
+      >
+        {chatMessages.map((m, idx) => (
+          <Typography key={idx} sx={{ fontSize: "0.8rem" }}>
+            {m.message}
+          </Typography>
+        ))}
+      </Box>
+    </Box>
+    </>
   );
 };
 

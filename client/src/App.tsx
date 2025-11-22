@@ -10,6 +10,7 @@ import LeaderboardPage from './pages/LeaderboardPage';
 import GamePage from './pages/GamePage';
 import LobbyPage from './pages/LobbyPage';
 import InvitePage from './pages/InvitePage';
+import SpectatePage from './pages/SpectatePage';
 
 const App: React.FC = () => {
   return (
@@ -39,6 +40,7 @@ const App: React.FC = () => {
             <Route path="/lobby/:gameId" element={<LobbyPage />} />
             <Route path="/game/:gameId" element={<GamePage />} />
             <Route path="/invite/:gameId" element={<InvitePage />} />
+            <Route path="/spectate/:gameId" element={<SpectatePage />} />
           </Routes>
         </Container>
       </AuthProvider>

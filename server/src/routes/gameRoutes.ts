@@ -22,6 +22,10 @@ export default function gameRoutes(gameService: GameService): Router {
   router.post('/:gameId/start', gameController.startGame);
   router.post('/:gameId/end', gameController.endGame);
 
+  // spectate message APIs
+  router.post('/:gameId/spectator-message', gameController.setSpectatorMessage);
+  router.get('/:gameId/spectator-message', gameController.getSpectatorMessage);
+
   // Testing endpoint - only available in dev/test mode
   router.put('/:gameId/state', gameController.setGameState);
 

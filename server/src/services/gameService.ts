@@ -36,6 +36,7 @@ export class GameService {
   private gameStartTimes: Map<string, Date> = new Map();
   private inviteCodeToGameId: Map<string, string> = new Map();
   private notificationService: NotificationService;
+  private spectatorMessages: Map<string, string> = new Map();
 
   constructor() {
     this.notificationService = new NotificationService();
@@ -329,6 +330,16 @@ export class GameService {
       throw new Error('Game not found');
     }
     return game;
+  }
+
+  // Store spectator message (temporary, wiped when game ends)
+  setSpectatorMessage(gameId: string, text: string) {
+    this.spectatorMessages.set(gameId, text);
+  }
+
+  // Retrieve spectator message
+  getSpectatorMessage(gameId: string): string {
+    return this.spectatorMessages.get(gameId) || "";
   }
 
   /**

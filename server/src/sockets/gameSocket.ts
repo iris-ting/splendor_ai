@@ -48,6 +48,38 @@ export class GameSocketHandler {
         }
       });
 
+      socket.on("join-spectator", async ({ gameId }) => {
+        try {
+          console.log(`Spectator joining game ${gameId}`);
+          logToFile(`Spectator joining game ${gameId}`);
+
+          socket.join(gameId);
+
+          // Send current game state immediately
+          const game = await this.gameService.getGame(gameId);
+          socket.emit("game-state", game);
+
+          logToFile(`Spectator joined game ${gameId} successfully`);
+        } catch (error) {
+          console.error("Failed to join as spectator:", error);
+          logToFile(`Failed to join spectator: ${(error as Error).message}`);
+          socket.emit("error", { message: (error as Error).message });
+        }
+      });
+
+      socket.on("spectator-chat", ({ gameId, message, sender }) => {
+        console.log(`Spectator chat in ${gameId}: ${sender}: ${message}`);
+        logToFile(`Spectator chat in ${gameId}: ${sender}: ${message}`);
+
+        // broadcast to everyone in this game room
+        this.io.to(gameId).emit("spectator-chat", {
+          sender,
+          message,
+          timestamp: Date.now()
+        });
+      });
+
+
       socket.on('leave-game', async (data) => {
         try {
           const { gameId, playerId } = data;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Fragment, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -24,8 +24,11 @@ import { Game, GameState } from '../../../shared/types/game';
 import { UserStats } from '../../../shared/types/user';
 import { gameService } from '../services/gameService';
 import { userServiceClient } from '../services/userServiceClient';
+import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
+import { useAuth } from "../contexts/AuthContext";
 
 const LobbyPage: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
   const [game, setGame] = useState<Game | null>(null);
@@ -37,13 +40,19 @@ const LobbyPage: React.FC = () => {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [playerStats, setPlayerStats] = useState<Map<string, UserStats>>(new Map());
   const [playerRanks, setPlayerRanks] = useState<Map<string, number>>(new Map());
+  const [friends, setFriends] = useState<FriendInfo[]>([]);
 
   // Kyle
-  const [friends, setFriends] = useState([
-    { id: 'f1', name: 'Alice Chen', email: 'alice@example.com' },
-    { id: 'f2', name: 'Bob Hsu', email: 'bob@example.com' },
-    { id: 'f3', name: 'Catherine Wu', email: 'catherine@example.com' }
-  ]);
+  const loadFriends = async () => {
+    console.log("Loading friends for player ID:", user?.id);
+    if (!user?.id) return;
+    try {
+      const list = await friendServiceClient.getFriends(user.id);
+      setFriends(list);
+    } catch (err) {
+      console.error("Error loading friends:", err);
+    }
+  };
 
   // Get current player ID on mount
   useEffect(() => {
@@ -92,6 +101,11 @@ const LobbyPage: React.FC = () => {
       try {
         const gameData = await gameService.getGame(gameId);
         setGame(gameData);
+
+        // Kyle: friends list
+        if (currentPlayerId) {
+          loadFriends();
+        }
         
         // Check if the current player is still in the game
         if (currentPlayerId) {
@@ -466,49 +480,52 @@ const LobbyPage: React.FC = () => {
           </Paper>
 
           {/* Kyle */}
-          <Typography variant="h6" gutterBottom sx={{ color: "white" }}>
-            Friends
-          </Typography>
+          {!isAuthenticated ? null : (
+            <Fragment>
+              <Typography variant="h6" gutterBottom sx={{ color: "white" }}>
+                Friends
+              </Typography>
 
-          {/* Kyle */}
-          <Box sx={{ mb: 3 }}>
-            <Paper
-              variant="outlined"
-              sx={{
-                background: "rgba(0, 0, 0, 0.2)",
-                borderColor: "rgba(255, 255, 255, 0.1)",
-              }}
-            >
-              <List>
-                {friends.map((friend) => (
-                  <ListItem
-                    key={friend.id}
-                    secondaryAction={
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        sx={{
-                          color: "white",
-                          borderColor: "rgba(255,255,255,0.3)",
-                          "&:hover": {
-                            borderColor: "#FFD700",
-                            backgroundColor: "rgba(255, 215, 0, 0.1)",
-                          },
-                        }}
+              <Box sx={{ mb: 3 }}>
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    background: "rgba(0, 0, 0, 0.2)",
+                    borderColor: "rgba(255, 255, 255, 0.1)",
+                  }}
+                >
+                  <List>
+                    {friends.map((friend) => (
+                      <ListItem
+                        key={friend.id}
+                        secondaryAction={
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            sx={{
+                              color: "white",
+                              borderColor: "rgba(255,255,255,0.3)",
+                              "&:hover": {
+                                borderColor: "#FFD700",
+                                backgroundColor: "rgba(255, 215, 0, 0.1)",
+                              },
+                            }}
+                          >
+                            Invite
+                          </Button>
+                        }
                       >
-                        Invite
-                      </Button>
-                    }
-                  >
-                    <ListItemText
-                      primary={<Typography sx={{ color: "white", fontWeight: 600 }}>{friend.name}</Typography>}
-                      secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
-                    />
-                  </ListItem>
-                ))}
-              </List>
-            </Paper>
-          </Box>
+                        <ListItemText
+                          primary={<Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>}
+                          secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </Paper>
+              </Box>
+            </Fragment>
+          )}
 
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <Typography variant="body1" sx={{ color: "rgba(255, 255, 255, 0.8)" }}>

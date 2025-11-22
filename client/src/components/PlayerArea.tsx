@@ -10,9 +10,10 @@ interface PlayerAreaProps {
   player: Player;
   isCurrentPlayer: boolean;
   onPurchaseReservedCard?: (cardId: string) => void;
+  isSpectator?: boolean;
 }
 
-const PlayerArea: React.FC<PlayerAreaProps> = ({ player, isCurrentPlayer, onPurchaseReservedCard }) => {
+const PlayerArea: React.FC<PlayerAreaProps> = ({ player, isCurrentPlayer, onPurchaseReservedCard, isSpectator = false }) => {
   const [prestigeChanged, setPrestigeChanged] = useState(false);
   const [previousPrestige, setPreviousPrestige] = useState(player.prestige);
   const [selectedReservedCard, setSelectedReservedCard] = useState<Card | null>(null);
@@ -205,8 +206,8 @@ const PlayerArea: React.FC<PlayerAreaProps> = ({ player, isCurrentPlayer, onPurc
               <ReservedCard
                 key={card.id}
                 card={card}
-                onClick={onPurchaseReservedCard ? handleReservedCardClick : undefined}
-                disabled={!onPurchaseReservedCard}
+                onClick={!isSpectator && onPurchaseReservedCard ? handleReservedCardClick : undefined}
+                disabled={isSpectator || !onPurchaseReservedCard}
               />
             ))}
           </Box>
@@ -251,13 +252,16 @@ const PlayerArea: React.FC<PlayerAreaProps> = ({ player, isCurrentPlayer, onPurc
       )}
 
       {/* Reserved Card Purchase Dialog */}
-      <ReservedCardDialog
-        open={reservedCardDialogOpen}
-        card={selectedReservedCard}
-        onClose={handleCloseReservedCardDialog}
-        onPurchase={handlePurchaseReservedCard}
-        canPurchase={isCurrentPlayer} // Only allow purchase if it's the current player's turn
-      />
+      {!isSpectator && (
+        <ReservedCardDialog
+          open={reservedCardDialogOpen}
+          card={selectedReservedCard}
+          onClose={handleCloseReservedCardDialog}
+          onPurchase={handlePurchaseReservedCard}
+          canPurchase={isCurrentPlayer}
+        />
+      )}
+
     </Paper>
   );
 };

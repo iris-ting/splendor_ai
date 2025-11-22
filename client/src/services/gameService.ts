@@ -147,6 +147,16 @@ class GameService {
     const response = await axios.post(`${this.baseURL}/${gameId}/start`);
     return response.data;
   }
+
+  async getSpectatorMessage(gameId: string): Promise<string> {
+    const response = await axios.get(`${this.baseURL}/${gameId}/spectator-message`);
+    return response.data.text;
+  }
+
+  async postSpectatorMessage(gameId: string, text: string): Promise<void> {
+    await axios.post(`${this.baseURL}/${gameId}/spectator-message`, { text });
+  }
+
 }
 
 export const gameService = new GameService();

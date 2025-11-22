@@ -12,7 +12,11 @@ class SocketService {
 
     this.socket = io(SOCKET_URL);
 
-    this.socket.on('game-state', (game: Game) => {
+    this.socket.on("connect", () => {
+      console.log("Socket connected:", this.socket?.id);
+    });
+
+    this.socket.on("game-state", (game: Game) => {
       if (this.gameStateCallback) {
         this.gameStateCallback(game);
       }
@@ -23,6 +27,11 @@ class SocketService {
     });
   }
 
+  onConnect(callback: () => void): void {
+    if (!this.socket) return;
+    this.socket.on("connect", callback);
+  }
+
   disconnect(): void {
     if (this.socket) {
       this.socket.disconnect();
@@ -31,8 +40,25 @@ class SocketService {
   }
 
   joinGame(gameId: string, playerId: string): void {
-    if (this.socket) {
-      this.socket.emit('join-game', { gameId, playerId });
+    if (!this.socket) return;
+
+    if (this.socket.connected) {
+      this.socket.emit("join-game", { gameId, playerId });
+    } else {
+      this.socket.on("connect", () => {
+        this.socket?.emit("join-game", { gameId, playerId });
+      });
+    }
+  }
+
+
+  joinSpectator(gameId: string): void {
+    if (this.socket?.connected) {
+      this.socket.emit("join-spectator", { gameId });
+    } else {
+      this.socket?.on("connect", () => {
+        this.socket?.emit("join-spectator", { gameId });
+      });
     }
   }
 
@@ -55,6 +81,16 @@ class SocketService {
   isConnected(): boolean {
     return this.socket?.connected || false;
   }
+
+  sendSpectatorChat(gameId: string, sender: string, message: string) {
+    this.socket?.emit("spectator-chat", { gameId, message, sender });
+  }
+
+  onSpectatorChat(callback: (chat: { sender: string; message: string; timestamp: number }) => void) {
+    this.socket?.on("spectator-chat", callback);
+  }
+
+
 }
 
 export const socketService = new SocketService();

@@ -275,4 +275,32 @@ export class GameController {
       res.status(400).json({ error: (error as Error).message });
     }
   };
+
+  getSpectatorMessage = async (req: Request, res: Response) => {
+    try {
+      const { gameId } = req.params;
+      const msg = this.gameService.getSpectatorMessage(gameId);
+      res.json({ message: msg });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to get spectator message' });
+    }
+  };
+
+  setSpectatorMessage = async (req: Request, res: Response) => {
+    try {
+      const { gameId } = req.params;
+      const { message } = req.body;
+
+      if (!message || message.trim() === '') {
+        return res.status(400).json({ error: 'Message cannot be empty' });
+      }
+
+      this.gameService.setSpectatorMessage(gameId, message);
+
+      res.json({ status: 'ok' });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to post spectator message' });
+    }
+  };
+
 }

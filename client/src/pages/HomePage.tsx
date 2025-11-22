@@ -38,6 +38,7 @@ const HomePage: React.FC = () => {
   const [inviteCode, setInviteCode] = useState('');
   const [isPrivateGame, setIsPrivateGame] = useState(false);
   const [availableGames, setAvailableGames] = useState<Game[]>([]);
+  const [inProgressGames, setInProgressGames] = useState<Game[]>([]);
   const [loadingGames, setLoadingGames] = useState(false);
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
@@ -60,6 +61,11 @@ const HomePage: React.FC = () => {
         game.state === 'waiting_for_players' &&
         game.players.length < 4 // Not full
       );
+      const inProgress = games.filter(game =>
+        game.state === 'in_progress'
+      );
+
+      setInProgressGames(inProgress);
       console.log('Filtered waiting games:', waitingGames);
       setAvailableGames(waitingGames);
     } catch (error) {
@@ -477,6 +483,87 @@ const HomePage: React.FC = () => {
               )}
             </Paper>
           )}
+          {/* In Progress Games List */}
+          {inProgressGames.length > 0 && (
+            <Paper
+              elevation={0}
+              sx={{
+                p: 3,
+                mb: 3,
+                background: 'rgba(0, 0, 0, 0.6)',
+                backdropFilter: 'blur(8px)',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                borderRadius: 2
+              }}
+            >
+              <Typography
+                variant="h5"
+                sx={{
+                  color: 'white',
+                  mb: 2,
+                  fontFamily: '"Cinzel", serif',
+                  fontWeight: 600,
+                }}
+              >
+                👀 Games In Progress (Watch Mode)
+              </Typography>
+              
+              <Grid container spacing={2}>
+                {inProgressGames.map((game) => (
+                  <Grid item xs={12} sm={6} md={4} key={game.id}>
+                    <Card
+                      sx={{
+                        background: 'rgba(255, 255, 255, 0.05)',
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        '&:hover': {
+                          border: '1px solid rgba(30, 144, 255, 0.5)',
+                          transform: 'translateY(-4px)',
+                          transition: 'all 0.3s ease',
+                        },
+                      }}
+                    >
+                      <CardContent>
+                        <Typography
+                          variant="h6"
+                          sx={{ color: 'white', fontSize: '1rem', fontWeight: 600 }}
+                        >
+                          {game.name}
+                        </Typography>
+
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'rgba(255, 255, 255, 0.5)' }}
+                        >
+                          Game ID: {game.id}
+                        </Typography>
+                      </CardContent>
+
+                      <CardActions>
+                        <Button
+                          fullWidth
+                          variant="contained"
+                          size="small"
+                          onClick={() => navigate(`/spectate/${game.id}`)}
+                          sx={{
+                            background: 'linear-gradient(135deg, #1e90ff 0%, #00bfff 100%)',
+                            color: 'white',
+                            fontWeight: 600,
+                            '&:hover': {
+                              background: 'linear-gradient(135deg, #1c86ee 0%, #009acd 100%)',
+                            },
+                          }}
+                        >
+                          👀 Watch
+                        </Button>
+                      </CardActions>
+                    </Card>
+                  </Grid>
+                ))}
+              </Grid>
+            </Paper>
+          )}
+
 
           {/* Features Showcase removed */}
         </Box>

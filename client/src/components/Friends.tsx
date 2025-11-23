@@ -105,6 +105,7 @@ const Friends: React.FC = () => {
             label="Add friend by email"
             value={emailInput}
             onChange={(e) => setEmailInput(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
             error={!!errorMessage}
             helperText={errorMessage}
           />
@@ -141,13 +142,13 @@ const Friends: React.FC = () => {
         <Divider sx={{ mt: 1 }} />
 
         {/* All Users (Test Section) */}
-        <Box sx={{ px: 2, py: 1 }}>
+        {/* <Box sx={{ px: 2, py: 1 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
             All Players (Test Mode)
           </Typography>
-        </Box>
+        </Box> */}
 
-        {allUsers.length === 0 ? (
+        {/* {allUsers.length === 0 ? (
           <Box sx={{ px: 2, py: 3, textAlign: "center" }}>
             <Typography variant="body2" color="text.secondary">
               Loading users...
@@ -167,7 +168,7 @@ const Friends: React.FC = () => {
               <ListItemText primary={u.username} secondary={u.email} primaryTypographyProps={{ fontWeight: 500 }} />
             </MenuItem>
           ))
-        )}
+        )} */}
       </Menu>
     </>
   );

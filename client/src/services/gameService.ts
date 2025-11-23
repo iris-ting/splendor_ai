@@ -27,23 +27,23 @@ class GameService {
     const url = `${this.baseURL}/${gameId}`;
     try {
       const response = await axios.get(url, {
-        timeout: 10000,
+        timeout: 5000,
         headers: {
-          'Content-Type': 'application/json'
-        }
+          "Content-Type": "application/json",
+        },
       });
       return response.data;
     } catch (error: any) {
-      console.error('[GameService] Error occurred:');
-      console.error('[GameService] Error type:', error.constructor.name);
-      console.error('[GameService] Error message:', error.message);
-      console.error('[GameService] Error code:', error.code);
-      console.error('[GameService] Full error:', error);
+      console.error("[GameService] Error occurred:");
+      console.error("[GameService] Error type:", error.constructor.name);
+      console.error("[GameService] Error message:", error.message);
+      console.error("[GameService] Error code:", error.code);
+      console.error("[GameService] Full error:", error);
       if (error.response) {
-        console.error('[GameService] Response status:', error.response.status);
-        console.error('[GameService] Response data:', error.response.data);
+        console.error("[GameService] Response status:", error.response.status);
+        console.error("[GameService] Response data:", error.response.data);
       } else if (error.request) {
-        console.error('[GameService] No response received. Request was:', error.request);
+        console.error("[GameService] No response received. Request was:", error.request);
       }
       throw error;
     }
@@ -81,7 +81,7 @@ class GameService {
       this.gameEngine.takeTokens(currentGame, playerId, tokens);
       const response = await axios.post(`${this.baseURL}/${gameId}/actions/take-tokens`, {
         playerId,
-        tokens
+        tokens,
       });
       return response.data;
     } catch (clientError) {
@@ -97,7 +97,7 @@ class GameService {
       const response = await axios.post(`${this.baseURL}/${gameId}/actions/purchase-card`, {
         playerId,
         cardId,
-        payment
+        payment,
       });
       return response.data;
     } catch (clientError) {
@@ -112,7 +112,7 @@ class GameService {
       this.gameEngine.reserveCard(currentGame, playerId, cardId);
       const response = await axios.post(`${this.baseURL}/${gameId}/actions/reserve-card`, {
         playerId,
-        cardId
+        cardId,
       });
       return response.data;
     } catch (clientError) {
@@ -128,7 +128,7 @@ class GameService {
       const response = await axios.post(`${this.baseURL}/${gameId}/actions/purchase-reserved-card`, {
         playerId,
         cardId,
-        payment
+        payment,
       });
       return response.data;
     } catch (clientError) {
@@ -138,7 +138,7 @@ class GameService {
 
   async endGame(gameId: string, playerId: string): Promise<Game> {
     const response = await axios.post(`${this.baseURL}/${gameId}/end`, {
-      playerId
+      playerId,
     });
     return response.data;
   }
@@ -157,6 +157,13 @@ class GameService {
     await axios.post(`${this.baseURL}/${gameId}/spectator-message`, { text });
   }
 
+  // Kyle: invite player to game
+  async invitePlayer(gameId: string, fromUserId: string, toUserId: string): Promise<void> {
+    await axios.post(`${this.baseURL}/${gameId}/invite`, {
+      fromUserId,
+      toUserId,
+    });
+  }
 }
 
 export const gameService = new GameService();

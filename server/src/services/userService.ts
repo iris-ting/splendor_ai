@@ -284,4 +284,19 @@ export class UserService {
       last_login: row.last_login ? new Date(row.last_login) : undefined,
     }));
   }
+
+  // Kyle getAllUsers (backend UserService)
+  async getAllUsers(): Promise<User[]> {
+    const rows = this.db.query(
+      'SELECT id, username, email, created_at, last_login FROM users'
+    );
+
+    return rows.map((row: any) => ({
+      id: row.id,
+      username: row.username,
+      email: row.email,
+      created_at: new Date(row.created_at),
+      last_login: row.last_login ? new Date(row.last_login) : undefined,
+    }));
+  }
 }

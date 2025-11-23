@@ -13,6 +13,7 @@ import lobbyRoutes from './routes/lobbyRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import { GameSocketHandler } from './sockets/gameSocket';
 import { GameService } from './services/gameService';
+import friendsRoutes from './routes/friendRoutes';
 
 dotenv.config();
 
@@ -92,6 +93,7 @@ app.use('/api/games', gameRoutes(gameService));
 app.use('/api/users', userRoutes());
 app.use('/api/lobbies', lobbyRoutes());
 app.use('/api/notifications', notificationRoutes());
+app.use("/api/friends", friendsRoutes());
 
 // API Documentation endpoint
 app.get('/api-spec', (req, res) => {

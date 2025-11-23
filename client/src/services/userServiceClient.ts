@@ -58,9 +58,15 @@ class UserServiceClient {
       const response = await axios.get(`${this.baseURL}/${userId}/leaderboard-rank`);
       return response.data.rank;
     } catch (error) {
-      console.error('Failed to get user leaderboard rank:', error);
+      console.error("Failed to get user leaderboard rank:", error);
       return null;
     }
+  }
+
+  // Kyle: getAllUsers (frontend userServiceClient)
+  async getAllUsers(): Promise<User[]> {
+    const response = await axios.get(`${this.baseURL}`);
+    return response.data;
   }
 
   async searchUsers(query: string, limit: number = 10): Promise<User[]> {

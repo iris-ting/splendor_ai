@@ -141,6 +141,20 @@ export class DatabaseConnection {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
+
+    // Kyle: Friendships table
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS friends (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        friend_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE(user_id, friend_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (friend_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
   }
 
   public query(sql: string, params?: any[]): any[] {

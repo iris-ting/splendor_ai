@@ -42,27 +42,41 @@ export class GameService {
     this.notificationService = new NotificationService();
   }
 
+  // Kyle: Invite player to game
+  async invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string): Promise<void> {
+    const game = this.games.get(gameId);
+    if (!game) {
+      throw new Error("Game not found");
+    }
+
+    const players = game.getPlayers();
+    const fromPlayer = players.find((p) => p.getUserId() === fromUserId);
+    const fromName = fromPlayer ? fromPlayer.name : "A player";
+
+    await this.notificationService.createNotification({
+      userId: toUserId,
+      type: "game_invite",
+      title: "Game Invitation",
+      message: `${fromName} invited you to join a Splendor game.`,
+      data: { invite: true, gameId },
+    });
+  }
+
   async createGame(request: CreateGameRequest): Promise<GameJoinResponse> {
-    console.log('[GameService] Creating game with request:', { playerName: request.playerName, userId: request.userId, lobbyName: request.lobbyName });
+    console.log("[GameService] Creating game with request:", {
+      playerName: request.playerName,
+      userId: request.userId,
+      lobbyName: request.lobbyName,
+    });
     const gameId = uuidv4();
     const playerId = uuidv4();
     const isPrivate = false;
     let inviteCode: string | undefined;
 
-    const game = GameFactory.createGame(
-      gameId,
-      playerId,
-      request.lobbyName,
-      isPrivate,
-      inviteCode
-    );
+    const game = GameFactory.createGame(gameId, playerId, request.lobbyName, isPrivate, inviteCode);
 
-    const player = GameFactory.createPlayer(
-      playerId,
-      request.playerName,
-      request.userId
-    );
-    console.log('[GameService] Created player:', { id: player.id, name: player.name, userId: player.getUserId() });
+    const player = GameFactory.createPlayer(playerId, request.playerName, request.userId);
+    console.log("[GameService] Created player:", { id: player.id, name: player.name, userId: player.getUserId() });
     game.addPlayer(player);
 
     this.games.set(gameId, game);
@@ -80,19 +94,15 @@ export class GameService {
     const game = this.getGameDomain(gameId);
 
     if (game.getPlayers().length >= 4) {
-      throw new Error('Game is full');
+      throw new Error("Game is full");
     }
 
     if (game.getStatus() !== GameStatus.WAITING_FOR_PLAYERS) {
-      throw new Error('Game has already started');
+      throw new Error("Game has already started");
     }
 
     const playerId = uuidv4();
-    const player = GameFactory.createPlayer(
-      playerId,
-      request.playerName,
-      request.userId
-    );
+    const player = GameFactory.createPlayer(playerId, request.playerName, request.userId);
 
     game.addPlayer(player);
 
@@ -123,12 +133,12 @@ export class GameService {
     // Verify that the requester is the host (first player)
     const players = game.getPlayers();
     if (players.length === 0 || players[0].id !== hostPlayerId) {
-      throw new Error('Only the host can kick players');
+      throw new Error("Only the host can kick players");
     }
 
     // Prevent host from kicking themselves
     if (hostPlayerId === playerIdToKick) {
-      throw new Error('Host cannot kick themselves');
+      throw new Error("Host cannot kick themselves");
     }
 
     game.removePlayer(playerIdToKick);
@@ -137,13 +147,13 @@ export class GameService {
   }
 
   async listGames(): Promise<GameStateDTO[]> {
-    return Array.from(this.games.values()).map(game => DomainToDTOMapper.mapGame(game));
+    return Array.from(this.games.values()).map((game) => DomainToDTOMapper.mapGame(game));
   }
 
   async joinGameByInviteCode(inviteCode: string, request: JoinGameRequest): Promise<GameJoinResponse> {
     const gameId = this.inviteCodeToGameId.get(inviteCode);
     if (!gameId) {
-      throw new Error('Invalid invite code');
+      throw new Error("Invalid invite code");
     }
     return this.joinGame(gameId, request);
   }
@@ -210,16 +220,16 @@ export class GameService {
     const game = this.getGameDomain(gameId);
 
     if (game.getStatus() !== GameStatus.WAITING_FOR_PLAYERS) {
-      throw new Error('Game has already started or ended');
+      throw new Error("Game has already started or ended");
     }
 
     if (game.getPlayers().length < 2) {
-      throw new Error('Need at least 2 players to start the game');
+      throw new Error("Need at least 2 players to start the game");
     }
 
     // Initialize the game (deal cards, set up nobles, etc.)
     GameFactory.initializeGame(game);
-    
+
     // Track game start time for statistics
     this.gameStartTimes.set(gameId, new Date());
 
@@ -253,9 +263,9 @@ export class GameService {
     const game = this.getGameDomain(gameId);
 
     // Verify the player is in the game
-    const player = game.getPlayers().find(p => p.id === playerId);
+    const player = game.getPlayers().find((p) => p.id === playerId);
     if (!player) {
-      throw new Error('Player not in game');
+      throw new Error("Player not in game");
     }
 
     // Mark game as terminated
@@ -271,9 +281,7 @@ export class GameService {
     try {
       const gameStartTime = this.gameStartTimes.get(game.id);
       const gameEndTime = new Date();
-      const durationSeconds = gameStartTime
-        ? Math.round((gameEndTime.getTime() - gameStartTime.getTime()) / 1000)
-        : 0;
+      const durationSeconds = gameStartTime ? Math.round((gameEndTime.getTime() - gameStartTime.getTime()) / 1000) : 0;
 
       // Convert to DTO for stats service (which still uses old types)
       const gameDTO = DomainToDTOMapper.mapGame(game);
@@ -295,7 +303,7 @@ export class GameService {
       // Clean up tracking data
       this.gameStartTimes.delete(game.id);
 
-      console.log(`Game ${game.id} completed. Duration: ${durationSeconds}s, Winner: ${winner?.name || 'None'}`);
+      console.log(`Game ${game.id} completed. Duration: ${durationSeconds}s, Winner: ${winner?.name || "None"}`);
     } catch (error) {
       console.error(`Failed to handle game completion for ${game.id}:`, error);
     }
@@ -327,7 +335,7 @@ export class GameService {
   private getGameDomain(gameId: string): Game {
     const game = this.games.get(gameId);
     if (!game) {
-      throw new Error('Game not found');
+      throw new Error("Game not found");
     }
     return game;
   }
@@ -359,12 +367,12 @@ export class GameService {
     if (customState.players && Array.isArray(customState.players)) {
       for (const playerUpdate of customState.players) {
         const player = game.getPlayer(playerUpdate.id);
-        
+
         // Update tokens
         if (playerUpdate.tokens) {
           const tokenBank = player.getTokenBank();
           for (const [gemType, amount] of Object.entries(playerUpdate.tokens)) {
-            if (typeof amount === 'number') {
+            if (typeof amount === "number") {
               tokenBank.set(gemType as any, amount);
             }
           }
@@ -375,10 +383,10 @@ export class GameService {
           // Clear existing cards
           (player as any).purchasedCards = [];
           (player as any).prestigePoints = 0; // Reset prestige to recalculate
-          
+
           // Add specified cards
           for (const cardId of playerUpdate.cards) {
-            const card = CARD_DATA.find(c => c.id === cardId);
+            const card = CARD_DATA.find((c) => c.id === cardId);
             if (card) {
               player.addPurchasedCard(card);
             }
@@ -389,10 +397,10 @@ export class GameService {
         if (playerUpdate.reservedCards && Array.isArray(playerUpdate.reservedCards)) {
           // Clear existing reserved cards
           (player as any).reservedCards = [];
-          
+
           // Add specified cards
           for (const cardId of playerUpdate.reservedCards) {
-            const card = CARD_DATA.find(c => c.id === cardId);
+            const card = CARD_DATA.find((c) => c.id === cardId);
             if (card) {
               (player as any).reservedCards.push(card);
             }
@@ -403,10 +411,10 @@ export class GameService {
         if (playerUpdate.nobles && Array.isArray(playerUpdate.nobles)) {
           // Clear existing nobles
           (player as any).nobles = [];
-          
+
           // Add specified nobles
           for (const nobleId of playerUpdate.nobles) {
-            const noble = NOBLE_DATA.find(n => n.id === nobleId);
+            const noble = NOBLE_DATA.find((n) => n.id === nobleId);
             if (noble) {
               player.addNoble(noble);
             }
@@ -421,7 +429,7 @@ export class GameService {
       if (customState.board.tokens) {
         const bank = game.getBank();
         for (const [gemType, amount] of Object.entries(customState.board.tokens)) {
-          if (typeof amount === 'number') {
+          if (typeof amount === "number") {
             bank.set(gemType as any, amount);
           }
         }
@@ -431,33 +439,33 @@ export class GameService {
       if (customState.board.availableCards) {
         // For each tier, set the specific visible cards
         for (const tier of [1, 2, 3] as const) {
-          const tierKey = `tier${tier}` as 'tier1' | 'tier2' | 'tier3';
+          const tierKey = `tier${tier}` as "tier1" | "tier2" | "tier3";
           const cardIds = customState.board.availableCards[tierKey];
-          
+
           if (cardIds && Array.isArray(cardIds)) {
             const deck = game.getCardDeck(tier);
-            
+
             // Clear existing visible cards and set new ones
             // We need to directly manipulate the deck's internal state
             const visibleCards: Card[] = [];
             const deckCards: Card[] = [];
-            
+
             // Add the specified cards as visible
             for (const cardId of cardIds) {
-              const card = CARD_DATA.find(c => c.id === cardId);
+              const card = CARD_DATA.find((c) => c.id === cardId);
               if (card) {
                 visibleCards.push(card);
               }
             }
-            
+
             // Get remaining cards for the deck (cards not in the visible list)
-            const allCardsForTier = CARD_DATA.filter(c => c.tier === tier);
+            const allCardsForTier = CARD_DATA.filter((c) => c.tier === tier);
             for (const card of allCardsForTier) {
               if (!cardIds.includes(card.id)) {
                 deckCards.push(card);
               }
             }
-            
+
             // Directly set the deck's internal state using reflection
             (deck as any).visible = visibleCards;
             (deck as any).deck = deckCards;
@@ -474,7 +482,7 @@ export class GameService {
 
   // Method to clean up old games
   public cleanupOldGames(maxAgeHours: number = 24): void {
-    const cutoffTime = new Date(Date.now() - (maxAgeHours * 60 * 60 * 1000));
+    const cutoffTime = new Date(Date.now() - maxAgeHours * 60 * 60 * 1000);
 
     for (const [gameId, game] of this.games.entries()) {
       if (game.getUpdatedAt() < cutoffTime) {

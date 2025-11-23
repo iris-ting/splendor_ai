@@ -40,9 +40,21 @@ const LobbyPage: React.FC = () => {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [playerStats, setPlayerStats] = useState<Map<string, UserStats>>(new Map());
   const [playerRanks, setPlayerRanks] = useState<Map<string, number>>(new Map());
-  const [friends, setFriends] = useState<FriendInfo[]>([]);
 
   // Kyle
+  const [friends, setFriends] = useState<FriendInfo[]>([]);
+  const [inviteSuccess, setInviteSuccess] = useState(false);
+  const handleInvite = async (friendUserId: string) => {
+    if (!gameId || !currentPlayerId) return;
+
+    try {
+      await gameService.invitePlayer(gameId, currentPlayerId, friendUserId);
+      setInviteSuccess(true);
+    } catch (err) {
+      console.error("Failed to send invite:", err);
+      alert("Failed to send invite");
+    }
+  };
   const loadFriends = async () => {
     console.log("Loading friends for player ID:", user?.id);
     if (!user?.id) return;
@@ -53,6 +65,8 @@ const LobbyPage: React.FC = () => {
       console.error("Error loading friends:", err);
     }
   };
+
+
 
   // Get current player ID on mount
   useEffect(() => {
@@ -290,6 +304,16 @@ const LobbyPage: React.FC = () => {
         px: 2,
       }}
     >
+      <Snackbar
+        open={inviteSuccess}
+        autoHideDuration={3000}
+        onClose={() => setInviteSuccess(false)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert severity="success" sx={{ width: "100%" }}>
+          Invitation sent!
+        </Alert>
+      </Snackbar>
       <Box sx={{ maxWidth: 800, mx: "auto", mt: 4 }}>
         <Paper
           elevation={3}
@@ -500,6 +524,7 @@ const LobbyPage: React.FC = () => {
                         key={friend.id}
                         secondaryAction={
                           <Button
+                            onClick={() => handleInvite(friend.friendId)}
                             variant="outlined"
                             size="small"
                             sx={{

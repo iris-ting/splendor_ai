@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppBar, Toolbar, Typography, Button, Box } from '@mui/material';
-import { AccountCircle, Logout, PersonAdd, Login, EmojiEvents } from '@mui/icons-material';
+import { AccountCircle, Logout, PersonAdd, Login, EmojiEvents, Star } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import NotificationBell from './NotificationBell';
 import Friends from './Friends';
@@ -72,6 +72,19 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
                 }}
               >
                 Leaderboard
+              </Button>
+
+              <Button
+                color="inherit"
+                startIcon={<Star />}
+                onClick={() => navigate("/achievements")}
+                sx={{
+                  "&:hover": {
+                    backgroundColor: "rgba(255, 255, 255, 0.08)",
+                  },
+                }}
+              >
+                Achievements
               </Button>
 
               <Box

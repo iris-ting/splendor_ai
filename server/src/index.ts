@@ -11,14 +11,17 @@ import gameRoutes from './routes/gameRoutes';
 import userRoutes from './routes/userRoutes';
 import lobbyRoutes from './routes/lobbyRoutes';
 import notificationRoutes from './routes/notificationRoutes';
+import achievementRoutes from './routes/achievementRoutes';
 import { GameSocketHandler } from './sockets/gameSocket';
 import { GameService } from './services/gameService';
+import { AchievementService } from './services/achievementService';
 import friendsRoutes from './routes/friendRoutes';
 
 dotenv.config();
 
 // Create a shared GameService instance
 const gameService = new GameService();
+const achievementService = new AchievementService();
 
 // Enhanced logging utility
 const log = {
@@ -93,6 +96,7 @@ app.use('/api/games', gameRoutes(gameService));
 app.use('/api/users', userRoutes());
 app.use('/api/lobbies', lobbyRoutes());
 app.use('/api/notifications', notificationRoutes());
+app.use('/api/achievements', achievementRoutes(achievementService));
 app.use("/api/friends", friendsRoutes());
 
 // API Documentation endpoint

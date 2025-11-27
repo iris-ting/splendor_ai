@@ -16,6 +16,7 @@ import { gameService } from '../services/gameService';
 import { socketService } from '../services/socketService';
 import GameBoard from '../components/GameBoard';
 import PlayerArea from '../components/PlayerArea';
+import RecommendationButton from '../components/RecommendationButton';
 import { colors, borderRadius } from '../theme';
 
 const GamePage: React.FC = () => {
@@ -253,6 +254,12 @@ const GamePage: React.FC = () => {
           Players
         </Typography>
 
+        {/* Recommendation button visible when it's the current player's turn */}
+        {Boolean(currentPlayer && game.players[game.currentPlayerIndex]?.id === currentPlayer && game.state !== GameState.FINISHED) && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+            <RecommendationButton />
+          </Box>
+        )}
         {/* All Players */}
         {game.players.map((player, index) => (
           <Box key={player.id} sx={{ mb: 1.5 }}> {/* Reduced from 2 */}

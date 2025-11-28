@@ -1,9 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
-import { Box, Typography, Paper } from "@mui/material";
+import { Box, Typography, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { GameState } from "../../../shared/types/game";
-
 
 import { Game } from "../../../shared/types/game";
 import { gameService } from "../services/gameService";
@@ -11,6 +10,7 @@ import { socketService } from "../services/socketService";
 
 import GameBoard from "../components/GameBoard";
 import PlayerArea from "../components/PlayerArea";
+import SpectatorChat from "../components/SpectatorChat";
 
 const SpectatePage: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -22,8 +22,10 @@ const SpectatePage: React.FC = () => {
     { sender: string; message: string; timestamp: number }[]
   >([]);
 
-  const [chatInput, setChatInput] = useState("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  const [guestName, setGuestName] = useState<string>('');
+  const [joinedAsSpectator, setJoinedAsSpectator] = useState<boolean>(false);
 
   // scroll to bottom whenever messages update
   useEffect(() => {
@@ -38,14 +40,9 @@ const SpectatePage: React.FC = () => {
 
     socketService.connect();
 
-    // ensure join AFTER connect
-    socketService.onConnect(() => {
-      socketService.joinSpectator(gameId);
-      // request/listen for history sent by server on join
-      socketService.onSpectatorHistory((history) => {
-        // history is array of { sender, message, timestamp }
-        setChatMessages(history.map(h => ({ sender: h.sender, message: h.message, timestamp: h.timestamp })));
-      });
+    // register handlers (do NOT auto-join here)
+    socketService.onSpectatorHistory((history) => {
+      setChatMessages(history.map(h => ({ sender: h.sender, message: h.message, timestamp: h.timestamp })));
     });
 
     socketService.onGameStateUpdate((updatedGame) => {
@@ -56,7 +53,7 @@ const SpectatePage: React.FC = () => {
       }
     });
 
-    // listen chat
+    // live chat messages
     socketService.onSpectatorChat((chat) => {
       setChatMessages((prev) => [...prev, chat]);
     });
@@ -66,12 +63,33 @@ const SpectatePage: React.FC = () => {
     };
   }, [gameId]);
 
-  // send chat by enter
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && chatInput.trim() !== "") {
-      socketService.sendSpectatorChat(gameId!, "spectator", chatInput.trim());
-      setChatInput("");
+  const handleJoinAsSpectator = () => {
+    if (!gameId) return;
+    const name = guestName.trim();
+    if (!name) {
+      // show a quick client-side guard
+      console.warn('Please enter a display name to join as spectator');
+      return;
     }
+
+    // ensure the history handler is active, then join
+    socketService.joinSpectator(gameId);
+    // mark joined immediately so UI updates (history will arrive via handler)
+    setJoinedAsSpectator(true);
+  };
+
+  const handleCancelWatch = () => {
+    navigate("/"); // go back to lobby
+  };
+
+  // parent: 驗證 + 呼 socket + 更新狀態（可選 optimistic）
+  const handleSendFromChild = (text: string) => {
+    if (!gameId) return;
+    const name = guestName.trim();
+    if (!name) return;
+
+    // real send
+    socketService.sendSpectatorChat(gameId, name, text);
   };
 
   if (!game) {
@@ -83,74 +101,38 @@ const SpectatePage: React.FC = () => {
   }
 
   return (
-    <Box sx={{ p: 2, position: "relative" }}>
-      {/* CHAT BOX (left bottom) */}
-      <Paper
-        sx={{
-          position: "fixed",
-          left: 16,
-          bottom: 16,
-          width: 280,
-          maxHeight: 260,
-          display: "flex",
-          flexDirection: "column",
-          bgcolor: "rgba(0,0,0,0.6)",
-          border: "1px solid rgba(255,255,255,0.2)",
-          borderRadius: 2,
-          p: 1,
-          backdropFilter: "blur(6px)",
-        }}
-      >
-        <Typography sx={{ color: "gold", fontWeight: "bold", mb: 1 }}>
-          👀 Spectator Chat
-        </Typography>
+    <div>
+      {/* Dialog prompts for guest name (shown immediately when arriving from lobby) */}
+      <Dialog open={!joinedAsSpectator} onClose={handleCancelWatch}>
+        <DialogTitle>Enter display name to watch</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            margin="dense"
+            label="Display name"
+            fullWidth
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && guestName.trim()) handleJoinAsSpectator();
+            }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCancelWatch}>Cancel</Button>
+          <Button onClick={handleJoinAsSpectator} disabled={!guestName.trim()} variant="contained">
+            Watch
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-        {/* messages window */}
-        <Box
-          sx={{
-            flex: 1,
-            overflowY: "auto",
-            pr: 1,
-            mb: 1,
-          }}
-        >
-          {chatMessages.map((msg, idx) => (
-            <Typography
-              key={idx}
-              sx={{ color: "white", fontSize: "0.8rem", mb: 0.5 }}
-            >
-              {msg.message}
-            </Typography>
-          ))}
-          <div ref={chatEndRef} />
-        </Box>
-
-        {/* input (ONLY spectators can type) */}
-        <input
-          placeholder="Type message… (Enter to send)"
-          value={chatInput}
-          onChange={(e) => setChatInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          style={{
-            width: "100%",
-            padding: "6px 8px",
-            borderRadius: "6px",
-            border: "1px solid #555",
-            background: "rgba(0,0,0,0.3)",
-            color: "white",
-            outline: "none",
-          }}
-        />
-      </Paper>
-
-      <Typography
-        variant="h4"
-        sx={{ textAlign: "center", mb: 2, fontWeight: "bold", color: "white" }}
-      >
-        Spectating Game {gameId}
-      </Typography>
-
-      {/* GAME BOARD */}
+      {/* Spectator chat + board UI */}
+      <SpectatorChat
+        messages={chatMessages}
+        guestName={guestName}
+        onSend={handleSendFromChild}
+      />
+      {/* Game board */}
       <GameBoard
         board={game.board}
         gameState={game.state}
@@ -161,8 +143,7 @@ const SpectatePage: React.FC = () => {
         onEndGame={() => {}}
         isSpectator={true}
       />
-
-      {/* PLAYERS */}
+      {/* Players */}
       <Box
         sx={{
           mt: 3,
@@ -181,7 +162,8 @@ const SpectatePage: React.FC = () => {
           />
         ))}
       </Box>
-    </Box>
+      <div ref={chatEndRef} />
+    </div>
   );
 };
 

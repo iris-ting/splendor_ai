@@ -90,6 +90,9 @@ class SocketService {
     this.socket?.on("spectator-chat", callback);
   }
 
+  onSpectatorHistory(callback: (history: { sender: string; message: string; timestamp: number }[]) => void) {
+    this.socket?.on("spectator-history", callback);
+  }
 
 }
 

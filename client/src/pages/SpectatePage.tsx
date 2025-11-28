@@ -41,6 +41,11 @@ const SpectatePage: React.FC = () => {
     // ensure join AFTER connect
     socketService.onConnect(() => {
       socketService.joinSpectator(gameId);
+      // request/listen for history sent by server on join
+      socketService.onSpectatorHistory((history) => {
+        // history is array of { sender, message, timestamp }
+        setChatMessages(history.map(h => ({ sender: h.sender, message: h.message, timestamp: h.timestamp })));
+      });
     });
 
     socketService.onGameStateUpdate((updatedGame) => {

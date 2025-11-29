@@ -59,6 +59,10 @@ export class GameSocketHandler {
           const game = await this.gameService.getGame(gameId);
           socket.emit("game-state", game);
 
+          // <-- new: send spectator message history to the joining socket
+          const history = this.gameService.getSpectatorMessages(gameId);
+          socket.emit("spectator-history", history);
+
           logToFile(`Spectator joined game ${gameId} successfully`);
         } catch (error) {
           console.error("Failed to join as spectator:", error);
@@ -71,14 +75,26 @@ export class GameSocketHandler {
         console.log(`Spectator chat in ${gameId}: ${sender}: ${message}`);
         logToFile(`Spectator chat in ${gameId}: ${sender}: ${message}`);
 
-        // broadcast to everyone in this game room
-        this.io.to(gameId).emit("spectator-chat", {
-          sender,
-          message,
-          timestamp: Date.now()
-        });
-      });
+        // persist message into history
+        try {
+          this.gameService.setSpectatorMessage(gameId, message, sender);
+        } catch (e) {
+          console.error("Failed to persist spectator message:", e);
+          logToFile(`Failed to persist spectator message: ${(e as Error).message}`);
+        }
 
+        // broadcast to everyone in this game room
+        try {
+          this.io.to(gameId).emit("spectator-chat", {
+            sender,
+            message,
+            timestamp: Date.now()
+          });
+        } catch (e) {
+          console.error("Failed to broadcast spectator chat:", e);
+          logToFile(`Failed to broadcast spectator chat: ${(e as Error).message}`);
+        }
+      });
 
       socket.on('leave-game', async (data) => {
         try {

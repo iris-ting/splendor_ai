@@ -75,19 +75,25 @@ export class GameSocketHandler {
         console.log(`Spectator chat in ${gameId}: ${sender}: ${message}`);
         logToFile(`Spectator chat in ${gameId}: ${sender}: ${message}`);
 
-        // <-- new: persist message into history
+        // persist message into history
         try {
           this.gameService.setSpectatorMessage(gameId, message, sender);
         } catch (e) {
           console.error("Failed to persist spectator message:", e);
+          logToFile(`Failed to persist spectator message: ${(e as Error).message}`);
         }
 
         // broadcast to everyone in this game room
-        this.io.to(gameId).emit("spectator-chat", {
-          sender,
-          message,
-          timestamp: Date.now()
-        });
+        try {
+          this.io.to(gameId).emit("spectator-chat", {
+            sender,
+            message,
+            timestamp: Date.now()
+          });
+        } catch (e) {
+          console.error("Failed to broadcast spectator chat:", e);
+          logToFile(`Failed to broadcast spectator chat: ${(e as Error).message}`);
+        }
       });
 
       socket.on('leave-game', async (data) => {

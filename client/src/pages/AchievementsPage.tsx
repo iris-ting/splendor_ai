@@ -24,14 +24,14 @@ import {
   Group
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
-import { achievementService } from '../services/achievementServiceClient';
 import { 
-  Achievement, 
-  UserAchievement, 
-  AchievementProgress, 
-  UserAchievementSummary,
-  AchievementCategory
-} from '../../../shared/types/achievement';
+  achievementService,
+  Achievement,
+  UserAchievement,
+  AchievementProgress,
+  UserAchievementSummary
+} from '../services/achievementService';
+import { AchievementCategory } from '../../../shared/types/achievement';
 
 const getCategoryIcon = (category: AchievementCategory) => {
   switch (category) {

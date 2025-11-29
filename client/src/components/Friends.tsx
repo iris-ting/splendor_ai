@@ -15,7 +15,7 @@ const Friends: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState("");
 
   // All user list state (testing)
-  const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [, setAllUsers] = useState<User[]>([]);
 
   const loadAllUsers = async () => {
     try {

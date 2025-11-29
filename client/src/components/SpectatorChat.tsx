@@ -10,7 +10,7 @@ interface SpectatorChatProps {
 const SpectatorChat: React.FC<SpectatorChatProps> = ({
   messages,
   onSend,
-  selfName
+  selfName: _selfName
 }) => {
   const [text, setText] = useState("");
 

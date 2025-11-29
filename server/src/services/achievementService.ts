@@ -334,6 +334,25 @@ export class AchievementService {
         [achievementId]
       );
 
+      if (achievement) {
+        // Send achievement notification
+        await this.notificationService.createNotification({
+          userId,
+          type: 'achievement_earned',
+          title: `Achievement Unlocked!`,
+          message: `You earned "${achievement.name}" for ${achievement.points} points!`,
+          data: {
+            achievementId: achievement.id,
+            achievementName: achievement.name,
+            achievementDescription: achievement.description,
+            points: achievement.points,
+            category: achievement.category
+          }
+        });
+
+        console.log(`Achievement awarded: ${achievement.name} to user ${userId}`);
+      }
+
     } catch (error) {
       console.error('Error awarding achievement:', error);
     }

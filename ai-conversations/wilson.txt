@@ -10227,3 +10227,72 @@ is not assignable to parameter ...
 → 你 callback 一定要 async
 → 所以 fc.property 不行
 → 必須用 fc.asyncProperty
+Summary of Our Conversation About Guest-Mode E2E Tests
+
+You asked several questions about how to design and run end-to-end tests for guest mode / spectator mode in your Splendor project. Specifically, you asked:
+
+Whether you needed to create a separate tests-e2e/guestMode.e2e.spec.ts file.
+
+Whether GitHub Actions should run your E2E tests automatically.
+
+Whether it’s OK to run E2E locally instead of CI.
+
+How to structure Playwright + socket.io tests for guest mode.
+
+How to test guest-mode behaviors like:
+
+multiple spectators joining
+
+chat broadcasting
+
+message ordering
+
+history replay
+
+reconnects
+
+malformed payload handling
+
+duplicate join protection
+
+race conditions during simultaneous joins
+
+resilience after disconnects
+
+I responded with:
+
+You can keep E2E tests local; they don’t need to run in GitHub Actions unless your team wants them.
+
+Yes, you can create a new E2E spec file under tests-e2e/ or anywhere Playwright picks up tests.
+
+CI doesn’t automatically run E2E unless you configure it.
+
+E2E tests should focus on:
+
+joining as spectator
+
+sending/receiving chat messages
+
+verifying empty or full history
+
+timestamp monotonicity
+
+race conditions & concurrency scenarios
+
+I provided full Playwright + socket.io test templates, including:
+
+helper waitForEvent() function
+
+async event ordering logic
+
+race-condition safe assertions
+
+reconnect & reload tests
+
+malformed payload and invalid gameId tests
+
+duplicate join suppression tests
+
+multi-spectator burst message ordering tests
+
+In the end, we produced a complete E2E suite covering almost every edge case for guest-mode spectator chat.

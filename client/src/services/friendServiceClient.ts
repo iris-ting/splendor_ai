@@ -26,6 +26,11 @@ class FriendServiceClient {
     console.log("Adding friend with email:", email);
     await axios.post(`${this.baseURL}/${userId}`, { email });
   }
+
+  async removeFriend(userId: string, friendId: string): Promise<void> {
+    console.log(`Removing friend: user=${userId} friend=${friendId}`);
+    await axios.delete(`${this.baseURL}/${userId}/${friendId}`);
+  }
 }
 
 export const friendServiceClient = new FriendServiceClient();

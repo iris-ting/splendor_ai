@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
 import { userServiceClient } from "../services/userServiceClient";
 import { User } from "../../../shared/types/user";
+import { Delete } from "@mui/icons-material";
 
 const Friends: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
@@ -132,9 +133,29 @@ const Friends: React.FC = () => {
                 px: 2,
                 borderBottom: "1px solid",
                 borderColor: "divider",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
               }}
             >
               <ListItemText primary={f.username} secondary={f.email} primaryTypographyProps={{ fontWeight: 500 }} />
+
+              <IconButton
+                edge="end"
+                color="error"
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  try {
+                    await friendServiceClient.removeFriend(user!.id, f.friendId);
+                    await loadFriends();
+                  } catch (err) {
+                    console.error("Delete friend failed:", err);
+                  }
+                }}
+                sx={{ ml: 1 }}
+              >
+                <Delete />
+              </IconButton>
             </MenuItem>
           ))
         )}

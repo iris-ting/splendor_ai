@@ -19,7 +19,7 @@ import {
   DialogActions,
   DialogContentText
 } from '@mui/material';
-import { ContentCopy, Share, ExitToApp, PersonRemove } from '@mui/icons-material';
+import { ContentCopy, Share, ExitToApp, PersonRemove, Group } from '@mui/icons-material';
 import { Game, GameState } from '../../../shared/types/game';
 import { UserStats } from '../../../shared/types/user';
 import { gameService } from '../services/gameService';
@@ -65,6 +65,12 @@ const LobbyPage: React.FC = () => {
       console.error("Error loading friends:", err);
     }
   };
+
+  const isFriend = (userId: string | null | undefined) => {
+    if (!userId) return false;
+    return friends.some((f) => f.friendId === userId);
+  };
+
 
 
 
@@ -435,6 +441,16 @@ const LobbyPage: React.FC = () => {
                       primary={
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                           <Typography sx={{ color: "white" }}>{player.name}</Typography>
+                          {isFriend(player.userId) && (
+                            <Tooltip title="Friend">
+                              <Group
+                                sx={{
+                                  color: "rgba(135, 206, 250, 0.9)",
+                                  fontSize: "1.2rem",
+                                }}
+                              />
+                            </Tooltip>
+                          )}
                           {isGuest ? (
                             <Chip
                               label="Guest"
@@ -519,33 +535,35 @@ const LobbyPage: React.FC = () => {
                   }}
                 >
                   <List>
-                    {friends.map((friend) => (
-                      <ListItem
-                        key={friend.id}
-                        secondaryAction={
-                          <Button
-                            onClick={() => handleInvite(friend.friendId)}
-                            variant="outlined"
-                            size="small"
-                            sx={{
-                              color: "white",
-                              borderColor: "rgba(255,255,255,0.3)",
-                              "&:hover": {
-                                borderColor: "#FFD700",
-                                backgroundColor: "rgba(255, 215, 0, 0.1)",
-                              },
-                            }}
-                          >
-                            Invite
-                          </Button>
-                        }
-                      >
-                        <ListItemText
-                          primary={<Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>}
-                          secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
-                        />
-                      </ListItem>
-                    ))}
+                    {friends
+                      .filter((friend) => !game.players.some((p) => p.userId === friend.friendId))
+                      .map((friend) => (
+                        <ListItem
+                          key={friend.id}
+                          secondaryAction={
+                            <Button
+                              onClick={() => handleInvite(friend.friendId)}
+                              variant="outlined"
+                              size="small"
+                              sx={{
+                                color: "white",
+                                borderColor: "rgba(255,255,255,0.3)",
+                                "&:hover": {
+                                  borderColor: "#FFD700",
+                                  backgroundColor: "rgba(255, 215, 0, 0.1)",
+                                },
+                              }}
+                            >
+                              Invite
+                            </Button>
+                          }
+                        >
+                          <ListItemText
+                            primary={<Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>}
+                            secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
+                          />
+                        </ListItem>
+                      ))}
                   </List>
                 </Paper>
               </Box>

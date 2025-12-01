@@ -26,6 +26,8 @@ import { gameService } from '../services/gameService';
 import { userServiceClient } from '../services/userServiceClient';
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
 import { useAuth } from "../contexts/AuthContext";
+import { presenceSocketService, PresenceState } from "../services/PresenceSocketService";
+
 
 const LobbyPage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
@@ -40,6 +42,8 @@ const LobbyPage: React.FC = () => {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [playerStats, setPlayerStats] = useState<Map<string, UserStats>>(new Map());
   const [playerRanks, setPlayerRanks] = useState<Map<string, number>>(new Map());
+  const [presence, setPresence] = useState<PresenceState[]>([]);
+
 
   // Kyle
   const [friends, setFriends] = useState<FriendInfo[]>([]);
@@ -159,6 +163,22 @@ const LobbyPage: React.FC = () => {
 
     return () => clearInterval(interval);
   }, [gameId, navigate, currentPlayerId]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    presenceSocketService.connect(user.id);
+    presenceSocketService.onPresenceUpdate((list) => {
+      setPresence(list);
+    });
+
+    return () => presenceSocketService.disconnect();
+  }, [user]);
+
+  const onlineFriendIds = presence.filter((p) => p.isOnline).map((p) => p.userId);
+  const onlineFriendsCount = friends.filter((f) => onlineFriendIds.includes(f.friendId)).length;
+
+
 
   const copyInviteLink = async () => {
     if (!gameId) return;
@@ -518,12 +538,11 @@ const LobbyPage: React.FC = () => {
               })}
             </List>
           </Paper>
-
-          {/* Kyle */}
-          {!isAuthenticated ? null : (
+          {/* Kyle Friends */}
+          {isAuthenticated && (
             <Fragment>
               <Typography variant="h6" gutterBottom sx={{ color: "white" }}>
-                Friends
+                Friends ({onlineFriendsCount}/{friends.length})
               </Typography>
 
               <Box sx={{ mb: 3 }}>
@@ -537,33 +556,53 @@ const LobbyPage: React.FC = () => {
                   <List>
                     {friends
                       .filter((friend) => !game.players.some((p) => p.userId === friend.friendId))
-                      .map((friend) => (
-                        <ListItem
-                          key={friend.id}
-                          secondaryAction={
-                            <Button
-                              onClick={() => handleInvite(friend.friendId)}
-                              variant="outlined"
-                              size="small"
-                              sx={{
-                                color: "white",
-                                borderColor: "rgba(255,255,255,0.3)",
-                                "&:hover": {
-                                  borderColor: "#FFD700",
-                                  backgroundColor: "rgba(255, 215, 0, 0.1)",
-                                },
-                              }}
-                            >
-                              Invite
-                            </Button>
-                          }
-                        >
-                          <ListItemText
-                            primary={<Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>}
-                            secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
-                          />
-                        </ListItem>
-                      ))}
+                      .map((friend) => {
+                        const isOnline = onlineFriendIds.includes(friend.friendId);
+
+                        return (
+                          <ListItem
+                            key={friend.friendId}
+                            secondaryAction={
+                              <Button
+                                onClick={() => handleInvite(friend.friendId)}
+                                variant="outlined"
+                                size="small"
+                                disabled={!isOnline}
+                                sx={{
+                                  color: isOnline ? "white" : "gray",
+                                  borderColor: isOnline ? "rgba(255,255,255,0.3)" : "rgba(128,128,128,0.3)",
+                                  "&:hover": isOnline
+                                    ? {
+                                        borderColor: "#FFD700",
+                                        backgroundColor: "rgba(255, 215, 0, 0.1)",
+                                      }
+                                    : {},
+                                }}
+                              >
+                                {isOnline ? "Invite" : "Offline"}
+                              </Button>
+                            }
+                          >
+                            <ListItemText
+                              primary={
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                  {/* online dot */}
+                                  <Box
+                                    sx={{
+                                      width: 10,
+                                      height: 10,
+                                      borderRadius: "50%",
+                                      backgroundColor: isOnline ? "#4caf50" : "gray",
+                                    }}
+                                  />
+                                  <Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>
+                                </Box>
+                              }
+                              secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
+                            />
+                          </ListItem>
+                        );
+                      })}
                   </List>
                 </Paper>
               </Box>

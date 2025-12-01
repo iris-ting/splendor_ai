@@ -326,6 +326,7 @@ export class GameService {
                 prestige: player.getPrestige(),
                 cardsPurchased: player.getPurchasedCards().length,
                 noblesAcquired: player.getNobles().length,
+                noblesInGame: player.getNobles().length, // This is the nobles acquired in this single game
                 duration: won ? durationSeconds : undefined
               }
             );

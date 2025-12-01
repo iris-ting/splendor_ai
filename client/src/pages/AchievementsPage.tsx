@@ -21,7 +21,11 @@ import {
   Speed,
   Collections,
   Person,
-  Group
+  Group,
+  Balance,
+  LocalFireDepartment,
+  GpsFixed,
+  Diamond
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -32,6 +36,21 @@ import {
   UserAchievementSummary
 } from '../services/achievementService';
 import { AchievementCategory } from '../../../shared/types/achievement';
+
+const getAchievementIcon = (iconName?: string, category?: AchievementCategory) => {
+  switch (iconName) {
+    case 'balance':
+      return <Balance />;
+    case 'fire':
+      return <LocalFireDepartment />;
+    case 'target':
+      return <GpsFixed />;
+    case 'noble-crown':
+      return <Diamond />;
+    default:
+      return getCategoryIcon(category || AchievementCategory.VICTORIES);
+  }
+};
 
 const getCategoryIcon = (category: AchievementCategory) => {
   switch (category) {
@@ -117,7 +136,7 @@ const AchievementCard: React.FC<{
               opacity: isEarned ? 1 : 0.6
             }}
           >
-            {getCategoryIcon(achievement.category)}
+            {getAchievementIcon(achievement.icon, achievement.category)}
           </Avatar>
           <Box sx={{ flexGrow: 1 }}>
             <Typography 

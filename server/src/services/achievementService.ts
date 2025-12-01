@@ -25,6 +25,24 @@ export class AchievementService {
   private async initializeDefaultAchievements(): Promise<void> {
     const defaultAchievements = this.getDefaultAchievements();
     
+    // Get current achievement IDs from database
+    const currentAchievements = this.db.query(
+      'SELECT id FROM achievements'
+    ) as { id: string }[];
+    
+    const defaultIds = new Set(defaultAchievements.map(a => a.id));
+    
+    // Remove achievements that are no longer in the default list
+    for (const current of currentAchievements) {
+      if (!defaultIds.has(current.id)) {
+        console.log(`Removing deprecated achievement: ${current.id}`);
+        this.db.run('DELETE FROM achievements WHERE id = ?', [current.id]);
+        this.db.run('DELETE FROM user_achievements WHERE achievement_id = ?', [current.id]);
+        this.db.run('DELETE FROM achievement_progress WHERE achievement_id = ?', [current.id]);
+      }
+    }
+    
+    // Add or update achievements
     for (const achievement of defaultAchievements) {
       const existing = this.db.get(
         'SELECT id FROM achievements WHERE id = ?',
@@ -48,6 +66,26 @@ export class AchievementService {
             achievement.isHidden ? 1 : 0,
             achievement.isRepeatable ? 1 : 0,
             Date.now()
+          ]
+        );
+      } else {
+        // Update existing achievement in case of changes
+        this.db.run(
+          `UPDATE achievements SET 
+           name = ?, description = ?, category = ?, icon = ?, points = ?, 
+           condition_type = ?, condition_value = ?, is_hidden = ?, is_repeatable = ?
+           WHERE id = ?`,
+          [
+            achievement.name,
+            achievement.description,
+            achievement.category,
+            achievement.icon || null,
+            achievement.points,
+            achievement.conditionType,
+            achievement.conditionValue,
+            achievement.isHidden ? 1 : 0,
+            achievement.isRepeatable ? 1 : 0,
+            achievement.id
           ]
         );
       }
@@ -156,19 +194,6 @@ export class AchievementService {
         isRepeatable: false,
         createdAt: now
       },
-      {
-        id: 'high_scorer',
-        name: 'High Scorer',
-        description: 'Score 25 or more prestige points in a single game',
-        category: AchievementCategory.EFFICIENCY,
-        icon: 'star',
-        points: 25,
-        conditionType: AchievementConditionType.HIGHEST_SCORE,
-        conditionValue: 25,
-        isHidden: false,
-        isRepeatable: false,
-        createdAt: now
-      },
 
       // Participation achievements
       {
@@ -195,6 +220,60 @@ export class AchievementService {
         points: 40,
         conditionType: AchievementConditionType.PRESTIGE_POINTS,
         conditionValue: 1000,
+        isHidden: false,
+        isRepeatable: false,
+        createdAt: now
+      },
+
+      // New achievements
+      {
+        id: 'close_call',
+        name: 'Close Call',
+        description: 'Win a game by exactly 1 prestige point',
+        category: AchievementCategory.EFFICIENCY,
+        icon: 'balance',
+        points: 30,
+        conditionType: AchievementConditionType.WIN_MARGIN,
+        conditionValue: 1,
+        isHidden: false,
+        isRepeatable: false,
+        createdAt: now
+      },
+      {
+        id: 'comeback_king',
+        name: 'Comeback King',
+        description: 'Win a game after being 5 prestige points behind at any moment',
+        category: AchievementCategory.EFFICIENCY,
+        icon: 'fire',
+        points: 35,
+        conditionType: AchievementConditionType.COMEBACK_VICTORY,
+        conditionValue: 5,
+        isHidden: true, // 彩蛋
+        isRepeatable: false,
+        createdAt: now
+      },
+      {
+        id: 'perfect_efficiency',
+        name: 'Perfect Efficiency',
+        description: 'Win a game using 30 turns or fewer',
+        category: AchievementCategory.EFFICIENCY,
+        icon: 'target',
+        points: 40,
+        conditionType: AchievementConditionType.TURNS_USED_TO_WIN,
+        conditionValue: 30,
+        isHidden: false,
+        isRepeatable: false,
+        createdAt: now
+      },
+      {
+        id: 'noble_rush',
+        name: 'Noble Rush',
+        description: 'Acquire 2 nobles in a single game',
+        category: AchievementCategory.NOBLES,
+        icon: 'noble-crown',
+        points: 35,
+        conditionType: AchievementConditionType.NOBLES_IN_A_GAME,
+        conditionValue: 2,
         isHidden: false,
         isRepeatable: false,
         createdAt: now
@@ -379,6 +458,11 @@ export class AchievementService {
       cardsPurchased: number;
       noblesAcquired: number;
       duration?: number;
+      winMargin?: number;
+      wasComeback?: boolean;
+      maxDeficit?: number;
+      turnsUsed?: number;
+      noblesInGame?: number;
     }
   ): Promise<AchievementNotification[]> {
     const notifications: AchievementNotification[] = [];
@@ -429,15 +513,6 @@ export class AchievementService {
       notifications.push(...prestigeNotifications);
 
       // Check single-game achievements
-      if (gameStats.prestige >= 25) {
-        const highScoreNotifications = await this.updateAchievementProgress(
-          userId, 
-          AchievementConditionType.HIGHEST_SCORE, 
-          gameStats.prestige
-        );
-        notifications.push(...highScoreNotifications);
-      }
-
       if (gameStats.duration && gameStats.won) {
         const speedNotifications = await this.updateAchievementProgress(
           userId, 
@@ -445,6 +520,47 @@ export class AchievementService {
           gameStats.duration
         );
         notifications.push(...speedNotifications);
+      }
+
+      // Check new achievements
+      if (gameStats.won && gameStats.winMargin === 1) {
+        // Close Call achievement
+        const closeCallNotifications = await this.updateAchievementProgress(
+          userId,
+          AchievementConditionType.WIN_MARGIN,
+          1
+        );
+        notifications.push(...closeCallNotifications);
+      }
+
+      if (gameStats.won && gameStats.wasComeback && gameStats.maxDeficit && gameStats.maxDeficit >= 5) {
+        // Comeback King achievement  
+        const comebackNotifications = await this.updateAchievementProgress(
+          userId,
+          AchievementConditionType.COMEBACK_VICTORY,
+          gameStats.maxDeficit
+        );
+        notifications.push(...comebackNotifications);
+      }
+
+      if (gameStats.won && gameStats.turnsUsed && gameStats.turnsUsed <= 30) {
+        // Perfect Efficiency achievement
+        const efficiencyNotifications = await this.updateAchievementProgress(
+          userId,
+          AchievementConditionType.TURNS_USED_TO_WIN,
+          gameStats.turnsUsed
+        );
+        notifications.push(...efficiencyNotifications);
+      }
+
+      if (gameStats.noblesInGame && gameStats.noblesInGame >= 2) {
+        // Noble Rush achievement
+        const nobleRushNotifications = await this.updateAchievementProgress(
+          userId,
+          AchievementConditionType.NOBLES_IN_A_GAME,
+          gameStats.noblesInGame
+        );
+        notifications.push(...nobleRushNotifications);
       }
     }
 

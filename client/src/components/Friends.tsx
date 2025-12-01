@@ -1,23 +1,37 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { IconButton, Menu, MenuItem, ListItemText, Typography, Box, Divider, TextField, Button } from "@mui/material";
-import { Group } from "@mui/icons-material";
+import { Group, PersonRemove } from "@mui/icons-material";
 import { useAuth } from "../contexts/AuthContext";
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
 import { userServiceClient } from "../services/userServiceClient";
 import { User } from "../../../shared/types/user";
-import { PersonRemove } from "@mui/icons-material";
-
+import { presenceSocketService } from "../services/PresenceSocketService";
 
 const Friends: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [friends, setFriends] = useState<FriendInfo[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   // All user list state (testing)
   const [allUsers, setAllUsers] = useState<User[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    presenceSocketService.connect(user.id);
+    presenceSocketService.onOnlineUsers((list) => {
+      setOnlineUsers(list);
+      console.log("Online users updated:", list);
+    });
+
+    return () => {
+      presenceSocketService.disconnect();
+    };
+  }, [user]);
 
   const loadAllUsers = async () => {
     try {
@@ -38,7 +52,6 @@ const Friends: React.FC = () => {
     }
   };
 
-
   // 開啟視窗
   const handleClick = async (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -57,7 +70,6 @@ const Friends: React.FC = () => {
 
   // 讀好友列表
   const loadFriends = async () => {
-    console.log("Kyle:", user?.id);
     if (!user) return;
     try {
       const list = await friendServiceClient.getFriends(user.id);
@@ -137,35 +149,42 @@ const Friends: React.FC = () => {
             </Typography>
           </Box>
         ) : (
-          friends.map((f) => (
-  <MenuItem
-    key={f.friendId}
-    sx={{
-      py: 1.3,
-      px: 2,
-      borderBottom: "1px solid",
-      borderColor: "divider",
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }}
-  >
-    <ListItemText
-      primary={f.username}
-      secondary={f.email}
-      primaryTypographyProps={{ fontWeight: 500 }}
-    />
+          friends.map((f) => {
+            const isOnline = onlineUsers.includes(f.friendId);
 
-    <IconButton
-      edge="end"
-      size="small"
-      color="error"
-      onClick={() => handleRemoveFriend(f.friendId)}
-    >
-      <PersonRemove fontSize="small" />
-    </IconButton>
-  </MenuItem>
-))
+            return (
+              <MenuItem
+                key={f.friendId}
+                sx={{
+                  py: 1.3,
+                  px: 2,
+                  borderBottom: "1px solid",
+                  borderColor: "divider",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  {/* Online Indicator */}
+                  <Box
+                    sx={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: "50%",
+                      backgroundColor: isOnline ? "#4caf50" : "gray",
+                    }}
+                  />
+
+                  <ListItemText primary={f.username} secondary={isOnline ? "Online" : "Offline"} primaryTypographyProps={{ fontWeight: 500 }} />
+                </Box>
+
+                <IconButton edge="end" size="small" color="error" onClick={() => handleRemoveFriend(f.friendId)}>
+                  <PersonRemove fontSize="small" />
+                </IconButton>
+              </MenuItem>
+            );
+          })
         )}
 
         <Divider sx={{ mt: 1 }} />

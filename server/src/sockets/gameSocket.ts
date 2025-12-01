@@ -3,6 +3,10 @@ import { GameService } from '../services/gameService';
 import fs from 'fs';
 import path from 'path';
 
+// Track online users
+const onlineUsers: Map<string, { socketId: string; lastSeen: number }> = new Map();
+
+
 // Create a simple file logger for socket events
 const logsDir = path.join(__dirname, '../../logs');
 if (!fs.existsSync(logsDir)) {

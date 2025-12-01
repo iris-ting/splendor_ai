@@ -30,6 +30,11 @@ export class GameSocketHandler {
       console.log(`Client connected: ${socket.id}`);
       logToFile(`Client connected: ${socket.id}`);
 
+      // track spectator joins on this socket to avoid duplicate join handling
+      if (!(socket as any).joinedSpectators) {
+        (socket as any).joinedSpectators = new Set<string>();
+      }
+
       socket.on('join-game', async (data) => {
         try {
           const { gameId, playerId } = data;
@@ -50,19 +55,24 @@ export class GameSocketHandler {
 
       socket.on("join-spectator", async ({ gameId }) => {
         try {
+          const joinedSet: Set<string> = (socket as any).joinedSpectators;
+          if (joinedSet.has(gameId)) {
+            console.log(`Ignored duplicate join-spectator from ${socket.id} for game ${gameId}`);
+            logToFile(`Ignored duplicate join-spectator from ${socket.id} for game ${gameId}`);
+            return;
+          }
+          joinedSet.add(gameId);
+
           console.log(`Spectator joining game ${gameId}`);
           logToFile(`Spectator joining game ${gameId}`);
 
           socket.join(gameId);
-
           // Send current game state immediately
           const game = await this.gameService.getGame(gameId);
           socket.emit("game-state", game);
-
-          // <-- new: send spectator message history to the joining socket
+          // send spectator message history to the joining socket
           const history = this.gameService.getSpectatorMessages(gameId);
           socket.emit("spectator-history", history);
-
           logToFile(`Spectator joined game ${gameId} successfully`);
         } catch (error) {
           console.error("Failed to join as spectator:", error);
@@ -102,6 +112,10 @@ export class GameSocketHandler {
           console.log(`Player ${playerId} leaving game ${gameId}`);
           logToFile(`Player ${playerId} leaving game ${gameId}`);
           socket.leave(gameId);
+          // clean up spectator join tracking if present
+          if ((socket as any).joinedSpectators) {
+            (socket as any).joinedSpectators.delete(gameId);
+          }
 
           socket.to(gameId).emit('player-left', { playerId });
           logToFile(`Player ${playerId} left game ${gameId} successfully`);
@@ -165,6 +179,9 @@ export class GameSocketHandler {
       socket.on('disconnect', () => {
         console.log(`Client disconnected: ${socket.id}`);
         logToFile(`Client disconnected: ${socket.id}`);
+        if ((socket as any).joinedSpectators) {
+          (socket as any).joinedSpectators.clear();
+        }
       });
     });
   }

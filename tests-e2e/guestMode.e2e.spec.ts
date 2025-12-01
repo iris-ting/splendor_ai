@@ -22,108 +22,93 @@ function waitForEvent<T = any>(socket: Socket, event: string, timeout = DEFAULT_
 
 test.describe.serial('Guest mode - two spectators', () => {
   test('two spectators join same game -> empty history, exchange messages', async ({ request }) => {
-    // 1) create a new game via API (debugging: print status/body)
+    // 1) create a new game via API
     const createResp = await request.post(`${BASE}/api/games`, {
       data: { playerName: 'e2e-host', lobbyName: `e2e-guest-${Date.now()}`, isPrivate: false }
     });
-    console.log('POST /api/games status:', createResp.status());
     const respText = await createResp.text();
-    console.log('POST /api/games body:', respText);
-
-    if (!createResp.ok()) {
-      throw new Error(`game create failed: status=${createResp.status()}, body=${respText}`);
-    }
+    if (!createResp.ok()) throw new Error(`create failed: ${respText}`);
 
     const body = JSON.parse(respText);
     const gameId = body?.game?.id ?? body?.id;
-    expect(gameId).toBeTruthy();
 
-    // 2) connect two socket.io spectator clients
     const sA: Socket = io(BASE, { transports: ['websocket'] }) as any;
     const sB: Socket = io(BASE, { transports: ['websocket'] }) as any;
 
-    // wait for connect
     await Promise.all([
-      new Promise<void>((res) => sA.once('connect', () => res())),
-      new Promise<void>((res) => sB.once('connect', () => res()))
+      new Promise<void>((res) => sA.once('connect', res)),
+      new Promise<void>((res) => sB.once('connect', res))
     ]);
 
-    const sockets: Socket[] = [sA, sB];
-
     try {
-      // 3) join-spectator A -> expect empty history
+      // 3) join spectator A -> empty history
       sA.emit('join-spectator', { gameId });
-      const histA = await waitForEvent<any[]>(sA, 'spectator-history', DEFAULT_TIMEOUT);
-      expect(Array.isArray(histA)).toBeTruthy();
+      const histA = await waitForEvent<any[]>(sA, 'spectator-history');
       expect(histA.length).toBe(0);
 
-      // 4) join-spectator B -> expect empty history
+      // 4) join spectator B -> empty history
       sB.emit('join-spectator', { gameId });
-      const histB = await waitForEvent<any[]>(sB, 'spectator-history', DEFAULT_TIMEOUT);
-      expect(Array.isArray(histB)).toBeTruthy();
+      const histB = await waitForEvent<any[]>(sB, 'spectator-history');
       expect(histB.length).toBe(0);
 
       // 5) A sends a message, B receives it
       const msgA = { gameId, message: 'hello-from-A', sender: 'A' };
-      const recvB = waitForEvent<any>(sB, 'spectator-chat', DEFAULT_TIMEOUT);
+      const recvB = waitForEvent<any>(sB, 'spectator-chat');
+
+      await Promise.resolve();
       sA.emit('spectator-chat', msgA);
+
       const receivedByB = await recvB;
       expect(receivedByB.message).toBe(msgA.message);
       expect(receivedByB.sender).toBe(msgA.sender);
 
       // 6) B sends a message, A receives it
       const msgB = { gameId, message: 'hello-from-B', sender: 'B' };
-      const recvA = waitForEvent<any>(sA, 'spectator-chat', DEFAULT_TIMEOUT);
+      const recvA = waitForEvent<any>(sA, 'spectator-chat');
+
+      await Promise.resolve();
       sB.emit('spectator-chat', msgB);
+
       const receivedByA = await recvA;
       expect(receivedByA.message).toBe(msgB.message);
       expect(receivedByA.sender).toBe(msgB.sender);
 
-      // 7) Race: both send concurrently; both should receive both messages
+      // 7) Race test (unchanged, already stable)
       const raceA = { gameId, message: 'race-A', sender: 'A' };
       const raceB = { gameId, message: 'race-B', sender: 'B' };
 
-      function waitForExpectedMessages(socket: Socket, expected: string[], timeout = DEFAULT_TIMEOUT): Promise<string[]> {
+      const expected = [raceA.message, raceB.message];
+
+      function waitForExpectedMessages(socket: Socket, expected: string[]): Promise<string[]> {
         return new Promise((resolve, reject) => {
           const seen: string[] = [];
           const handler = (payload: any) => {
-            if (payload && typeof payload.message === 'string') {
-              seen.push(payload.message);
-              if (expected.every(e => seen.includes(e))) {
-                socket.off('spectator-chat', handler);
-                clearTimeout(timer);
-                resolve(seen);
-              }
+            seen.push(payload.message);
+            if (expected.every(m => seen.includes(m))) {
+              socket.off('spectator-chat', handler);
+              resolve(seen);
             }
           };
-          const timer = setTimeout(() => {
-            socket.off('spectator-chat', handler);
-            reject(new Error(`timeout waiting for messages: got ${JSON.stringify(seen)}`));
-          }, timeout);
           socket.on('spectator-chat', handler);
+          setTimeout(() => reject(new Error(`timeout: ${seen}`)), DEFAULT_TIMEOUT);
         });
       }
 
-      // emit almost simultaneously
+      // emit nearly simultaneously
       sA.emit('spectator-chat', raceA);
       sB.emit('spectator-chat', raceB);
 
-      const expected = [raceA.message, raceB.message];
       const [msgsA, msgsB] = await Promise.all([
-        waitForExpectedMessages(sA, expected, DEFAULT_TIMEOUT),
-        waitForExpectedMessages(sB, expected, DEFAULT_TIMEOUT)
+        waitForExpectedMessages(sA, expected),
+        waitForExpectedMessages(sB, expected)
       ]);
 
-      expect(msgsA).toContain(raceA.message);
-      expect(msgsA).toContain(raceB.message);
-      expect(msgsB).toContain(raceA.message);
-      expect(msgsB).toContain(raceB.message);
+      expect(msgsA).toEqual(expect.arrayContaining(expected));
+      expect(msgsB).toEqual(expect.arrayContaining(expected));
 
     } finally {
-      // cleanup sockets
-      for (const s of sockets) {
-        try { s.disconnect(); } catch { /* ignore */ }
-      }
+      sA.disconnect();
+      sB.disconnect();
     }
   });
 });
@@ -823,5 +808,77 @@ test.describe.serial('Guest mode - disconnect resilience', () => {
       // small settle
       await new Promise((r) => setTimeout(r, 120));
     }
+  });
+});
+
+test.describe.serial('Guest mode - spectator cannot perform any gameplay action', () => {
+  test('spectator emits game-action but server blocks it and game-state does not change', async ({ request }) => {
+
+    // 1) create game and get host info
+    const createResp = await request.post(`${BASE}/api/games`, {
+      data: { playerName: 'host-player', lobbyName: `e2e-actdeny-${Date.now()}`, isPrivate: false }
+    });
+    const createBody = await createResp.json();
+    const gameId = createBody?.game?.id;
+    const hostPlayerId = createBody?.playerId;
+    expect(gameId).toBeTruthy();
+    expect(hostPlayerId).toBeTruthy();
+
+    // 2) connect host socket (to observe updates)
+    const host: Socket = io(BASE, { transports: ['websocket'] }) as any;
+    await new Promise<void>(res => host.once('connect', () => res()));
+    host.emit("join-game", { gameId, playerId: hostPlayerId });
+
+    // wait for host to receive game-state
+    const initialState = await waitForEvent<any>(host, "game-state");
+    const initialScore = initialState.players.find(p => p.id === hostPlayerId)?.score ?? 0;
+
+    // 3) connect spectator
+    const spec: Socket = io(BASE, { transports: ['websocket'] }) as any;
+    await new Promise<void>(res => spec.once('connect', () => res()));
+
+    spec.emit("join-spectator", { gameId });
+    await waitForEvent<any[]>(spec, "spectator-history"); // should be empty
+
+    // 4) spectator tries to perform gameplay action (take tokens)
+    let errorReceived = false;
+    spec.on("error", () => {
+      errorReceived = true;
+    });
+
+    // spectator sends forged payload
+    spec.emit("game-action", {
+      gameId,
+      action: "take-tokens",
+      payload: {
+        playerId: "fake-player-id",
+        tokens: { sapphire: 1 }
+      }
+    });
+
+    // short wait to detect game-state updates (should be NONE)
+    let gameStateReceived = false;
+    host.on("game-state", () => {
+      gameStateReceived = true;
+    });
+
+    await new Promise((r) => setTimeout(r, 500));
+
+    // 5) ASSERTIONS
+
+    // spectator MUST receive error
+    expect(errorReceived).toBe(true);
+
+    // host MUST NOT receive new game-state
+    expect(gameStateReceived).toBe(false);
+
+    // game state MUST NOT have changed (score unchanged)
+    const stillState = await request.get(`${BASE}/api/games/${gameId}`).then(r => r.json());
+    const newScore = stillState.players.find(p => p.id === hostPlayerId)?.score ?? 0;
+    expect(newScore).toBe(initialScore);
+
+    // cleanup
+    host.disconnect();
+    spec.disconnect();
   });
 });

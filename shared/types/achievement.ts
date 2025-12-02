@@ -49,10 +49,8 @@ export enum AchievementConditionType {
   HIGHEST_SCORE = 'highest_score',
   CONSECUTIVE_WINS = 'consecutive_wins',
   FRIENDS_COUNT = 'friends_count',
-  WIN_MARGIN = 'win_margin',
-  COMEBACK_VICTORY = 'comeback_victory',
-  TURNS_USED_TO_WIN = 'turns_used_to_win',
-  NOBLES_IN_A_GAME = 'nobles_in_a_game'
+  NOBLES_IN_A_GAME = 'nobles_in_a_game',
+  TOTAL_NOBLES = 'total_nobles'
 }
 
 export interface AchievementNotification {

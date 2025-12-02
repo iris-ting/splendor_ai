@@ -22,10 +22,8 @@ import {
   Collections,
   Person,
   Group,
-  Balance,
-  LocalFireDepartment,
-  GpsFixed,
-  Diamond
+  Diamond,
+  MilitaryTech
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -39,14 +37,10 @@ import { AchievementCategory } from '../../../shared/types/achievement';
 
 const getAchievementIcon = (iconName?: string, category?: AchievementCategory) => {
   switch (iconName) {
-    case 'balance':
-      return <Balance />;
-    case 'fire':
-      return <LocalFireDepartment />;
-    case 'target':
-      return <GpsFixed />;
     case 'noble-crown':
       return <Diamond />;
+    case 'noble-master':
+      return <MilitaryTech />;
     default:
       return getCategoryIcon(category || AchievementCategory.VICTORIES);
   }

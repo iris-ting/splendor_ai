@@ -225,46 +225,7 @@ export class AchievementService {
         createdAt: now
       },
 
-      // New achievements
-      {
-        id: 'close_call',
-        name: 'Close Call',
-        description: 'Win a game by exactly 1 prestige point',
-        category: AchievementCategory.EFFICIENCY,
-        icon: 'balance',
-        points: 30,
-        conditionType: AchievementConditionType.WIN_MARGIN,
-        conditionValue: 1,
-        isHidden: false,
-        isRepeatable: false,
-        createdAt: now
-      },
-      {
-        id: 'comeback_king',
-        name: 'Comeback King',
-        description: 'Win a game after being 5 prestige points behind at any moment',
-        category: AchievementCategory.EFFICIENCY,
-        icon: 'fire',
-        points: 35,
-        conditionType: AchievementConditionType.COMEBACK_VICTORY,
-        conditionValue: 5,
-        isHidden: true, // 彩蛋
-        isRepeatable: false,
-        createdAt: now
-      },
-      {
-        id: 'perfect_efficiency',
-        name: 'Perfect Efficiency',
-        description: 'Win a game using 30 turns or fewer',
-        category: AchievementCategory.EFFICIENCY,
-        icon: 'target',
-        points: 40,
-        conditionType: AchievementConditionType.TURNS_USED_TO_WIN,
-        conditionValue: 30,
-        isHidden: false,
-        isRepeatable: false,
-        createdAt: now
-      },
+      // Noble achievements
       {
         id: 'noble_rush',
         name: 'Noble Rush',
@@ -274,6 +235,19 @@ export class AchievementService {
         points: 35,
         conditionType: AchievementConditionType.NOBLES_IN_A_GAME,
         conditionValue: 2,
+        isHidden: false,
+        isRepeatable: false,
+        createdAt: now
+      },
+      {
+        id: 'noble_master',
+        name: 'Noble Master',
+        description: 'Acquire 100 nobles across all games',
+        category: AchievementCategory.NOBLES,
+        icon: 'noble-master',
+        points: 50,
+        conditionType: AchievementConditionType.TOTAL_NOBLES,
+        conditionValue: 100,
         isHidden: false,
         isRepeatable: false,
         createdAt: now
@@ -458,10 +432,6 @@ export class AchievementService {
       cardsPurchased: number;
       noblesAcquired: number;
       duration?: number;
-      winMargin?: number;
-      wasComeback?: boolean;
-      maxDeficit?: number;
-      turnsUsed?: number;
       noblesInGame?: number;
     }
   ): Promise<AchievementNotification[]> {
@@ -522,39 +492,9 @@ export class AchievementService {
         notifications.push(...speedNotifications);
       }
 
-      // Check new achievements
-      if (gameStats.won && gameStats.winMargin === 1) {
-        // Close Call achievement
-        const closeCallNotifications = await this.updateAchievementProgress(
-          userId,
-          AchievementConditionType.WIN_MARGIN,
-          1
-        );
-        notifications.push(...closeCallNotifications);
-      }
-
-      if (gameStats.won && gameStats.wasComeback && gameStats.maxDeficit && gameStats.maxDeficit >= 5) {
-        // Comeback King achievement  
-        const comebackNotifications = await this.updateAchievementProgress(
-          userId,
-          AchievementConditionType.COMEBACK_VICTORY,
-          gameStats.maxDeficit
-        );
-        notifications.push(...comebackNotifications);
-      }
-
-      if (gameStats.won && gameStats.turnsUsed && gameStats.turnsUsed <= 30) {
-        // Perfect Efficiency achievement
-        const efficiencyNotifications = await this.updateAchievementProgress(
-          userId,
-          AchievementConditionType.TURNS_USED_TO_WIN,
-          gameStats.turnsUsed
-        );
-        notifications.push(...efficiencyNotifications);
-      }
-
+      // Check noble achievements
       if (gameStats.noblesInGame && gameStats.noblesInGame >= 2) {
-        // Noble Rush achievement
+        // Noble Rush achievement (2 nobles in single game)
         const nobleRushNotifications = await this.updateAchievementProgress(
           userId,
           AchievementConditionType.NOBLES_IN_A_GAME,
@@ -562,6 +502,14 @@ export class AchievementService {
         );
         notifications.push(...nobleRushNotifications);
       }
+
+      // Check total nobles achievement (100 across all games)
+      const totalNoblesNotifications = await this.updateAchievementProgress(
+        userId,
+        AchievementConditionType.TOTAL_NOBLES,
+        currentStats.total_nobles_acquired || 0
+      );
+      notifications.push(...totalNoblesNotifications);
     }
 
     return notifications;

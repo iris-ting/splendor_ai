@@ -5,7 +5,9 @@ A web-based implementation of the popular board game Splendor, featuring a Node.
 
 ## Getting Started
 
-This project uses a [dev container](https://containers.dev/) to ensure all developers have an identical development environment with the correct Node.js version, dependencies, and tools pre-configured.
+This project uses a [dev container](https://containers.dev/) to ensure all developers have an identical development environment with the correct Node.js version, dependencies, and tools pre-configured. 
+
+Additionally, the project integrates a local LLM (via [Ollama](https://docs.ollama.com/)) for the AI-powered card recommendation feature. This guide explains how to run the entire application end-to-end, including the AI integration.
 
 ### Setup
 
@@ -36,3 +38,39 @@ To run the entire test suite (server, client, and shared):
 ```bash
 npm run test
 ```
+
+## Local LLM Setup
+This project includes an AI-powered recommendation feature that uses a locally hosted Large Language Model (LLM) through **Ollama**. Follow the steps below to enable AI gameplay assistance.
+
+### 1. Install Ollama (on the host machine)
+
+Download and install Ollama from:   https://ollama.com/download
+
+Verify installation: 
+```bash
+ollama --version
+```
+
+
+### 2. Pull the required model
+
+The backend uses the lightweight `llama3.2:1b` model:
+```bash
+ollama pull llama3.2:1b
+```
+
+
+### 3. Make sure Ollama is running
+
+Ollama normally runs automatically in the background, but you can start it manually if needed:
+```bash
+ollama serve
+```
+
+### 4. How the dev container accesses Ollama
+The backend runs inside the VS Code dev container, but Ollama runs on your host machine.
+To allow the container to reach Ollama, the backend uses:
+```arduino
+http://host.docker.internal:11434
+```
+No additional configuration is required.

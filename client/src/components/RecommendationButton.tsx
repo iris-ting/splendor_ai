@@ -2,48 +2,83 @@ import React, { useState } from 'react';
 import { Button, Box } from '@mui/material';
 import LightbulbIcon from '@mui/icons-material/Lightbulb';
 import RecommendationOverlay from './RecommendationOverlay';
+import { Game } from '../../../shared/types/game';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
-const RecommendationButton: React.FC = () => {
+interface RecommendationButtonProps {
+  game?: Game | null;
+  currentPlayerId?: string | null;
+}
+
+const RecommendationButton: React.FC<RecommendationButtonProps> = ({ game, currentPlayerId }) => {
+  console.log('>>> RecommendationButton rendered');
   const [open, setOpen] = useState(false);
   const [recommendation, setRecommendation] = useState<any | null>(null);
+  const [loading, setLoading] = useState(false);
 
+  // Handle click: if we have game + playerId send full game state to server recommendation route,
+  // otherwise perform a lightweight connectivity test (test prompt).
   const handleOpen = async () => {
-    // Open the overlay first and show loading state
+
+    // open overlay and show loading
     setRecommendation(null);
     setOpen(true);
+    setLoading(true);   
 
-    // Simple test prompt to validate Ollama Llama3 connectivity
-    const prompt = 'what is apple? answer in 20 words';
+    // If we don't have full game context, show a simple error message instead of running a connectivity test.
+    if (!game || !currentPlayerId) {
+      setRecommendation({ title: "Couldn't get game state", card: null, cardId: '', rationale: "Can't get current game state." });
+      setLoading(false);
+      return;
+    }
+
+    // Compose payload with full game and current player id
+    const payload = { game, playerId: currentPlayerId };
 
     try {
-      // Call our server-side proxy to avoid CORS and to centralize model calls
-      const resp = await fetch(API_BASE_URL + '/ai/generate', {
+      const resp = await fetch(`${API_BASE_URL}/ai/recommendation`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt })
+        body: JSON.stringify(payload)
       });
 
       if (!resp.ok) {
         const txt = await resp.text();
-        throw new Error(`AI proxy error ${resp.status}: ${txt}`);
+        throw new Error(`AI recommendation error ${resp.status}: ${txt}`);
       }
 
       const json = await resp.json();
-      const content = (json && (json.text || json.result || json.output)) ? (json.text || json.result || json.output) : JSON.stringify(json);
 
-      setRecommendation({
-        title: 'AI Response (proxy)',
-        cardId: '',
-        rationale: String(content).trim()
-      });
+      // Expecting { cardId, rationale }
+      const cardId: string | undefined = json?.cardId;
+      const rationale: string = json?.rationale || '';
+
+      // Try to find the recommended card object in the provided game DTO
+      let foundCard: any = null;
+      if (cardId) {
+        // search visible cards on board
+        const tiers = ['tier1', 'tier2', 'tier3'] as const;
+        for (const t of tiers) {
+          const arr = (game.board.availableCards as any)[t] || [];
+          const c = arr.find((x: any) => x.id === cardId);
+          if (c) { foundCard = c; break; }
+        }
+
+        // if still not found, check players' purchased/reserved cards
+        if (!foundCard) {
+          for (const p of game.players) {
+            const c = (p.cards || []).find((x: any) => x.id === cardId) || (p.reservedCards || []).find((x: any) => x.id === cardId);
+            if (c) { foundCard = c; break; }
+          }
+        }
+      }
+
+      setRecommendation({ title: 'Recommended Card', card: foundCard, cardId: cardId || '', rationale });
     } catch (err: any) {
-      setRecommendation({
-        title: 'Error contacting AI proxy',
-        cardId: '',
-        rationale: err?.message || String(err)
-      });
+      setRecommendation({ title: 'Error getting recommendation', card: null, cardId: '', rationale: err?.message || String(err) });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -58,8 +93,12 @@ const RecommendationButton: React.FC = () => {
           variant="contained"
           color="secondary"
           startIcon={<LightbulbIcon />}
-          onClick={handleOpen}
+          onClick={() => {
+            // console.log('>>> Button CLICKED!');
+            handleOpen();
+          }}
           size="small"
+          disabled={loading}
         >
           Recommend
         </Button>

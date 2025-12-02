@@ -255,11 +255,24 @@ const GamePage: React.FC = () => {
         </Typography>
 
         {/* Recommendation button visible when it's the current player's turn */}
-        {Boolean(currentPlayer && game.players[game.currentPlayerIndex]?.id === currentPlayer && game.state !== GameState.FINISHED) && (
+        {/* {Boolean(currentPlayer && game.players[game.currentPlayerIndex]?.id === currentPlayer && game.state !== GameState.FINISHED) && (
           <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
             <RecommendationButton />
           </Box>
+        )} */}
+        {Boolean(
+          currentPlayer &&
+          game.players[game.currentPlayerIndex]?.id === currentPlayer &&
+          game.state !== GameState.FINISHED
+        ) && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+            <RecommendationButton
+              game={game}
+              currentPlayerId={currentPlayer}
+            />
+          </Box>
         )}
+
         {/* All Players */}
         {game.players.map((player, index) => (
           <Box key={player.id} sx={{ mb: 1.5 }}> {/* Reduced from 2 */}

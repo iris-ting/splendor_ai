@@ -1,0 +1,149 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+
+// =====================================
+// Unit Test - Friendship Management
+// =====================================
+// These tests validate user lookup, duplicate/self-friend detection,
+// and correct database writes by mocking all DB operations. 
+// The goal is to isolate FriendsService logic without touching real storage.
+import { FriendsService } from "../server/src/services/friendService";
+
+const mockDb = {
+  query: vi.fn().mockResolvedValue([{ id: "f1", friendId: "p2", username: "bob", email: "bob@example.com" }]),
+  get: vi.fn((sql: string, params: any[]) => {
+    if (params && params[0] === "exists@example.com") {
+      return { id: "2" };
+    }
+    return undefined;
+  }),
+  run: vi.fn().mockResolvedValue(undefined),
+};
+
+// mock database connection so FriendsService uses mockDb
+vi.mock("../server/src/infrastructure/database", () => ({
+  DatabaseConnection: {
+    getInstance: () => mockDb,
+  },
+}));
+
+
+describe("FriendsService (unit) with mocked database", () => {
+  let svc: FriendsService;
+
+  beforeEach(() => {
+    mockDb.query.mockClear();
+    mockDb.get.mockClear();
+    mockDb.run.mockClear();
+
+    svc = new FriendsService();
+  });
+
+  it("getFriends(userId) returns rows using db.query", async () => {
+    const rows = await svc.getFriends("some-user-id");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveProperty("username", "bob");
+    expect(mockDb.query).toHaveBeenCalled();
+  });
+
+  it("addFriendByEmail resolves when email exists and target is not self", async () => {
+    await expect(svc.addFriendByEmail("1", "exists@example.com")).resolves.toBeUndefined();
+
+    expect(mockDb.get).toHaveBeenCalled(); 
+    expect(mockDb.run).toHaveBeenCalledTimes(2); 
+  });
+
+  it("addFriendByEmail throws when trying to add yourself", async () => {
+    mockDb.get.mockImplementationOnce(() => ({ id: "same-id" }));
+    await expect(svc.addFriendByEmail("same-id", "exists@example.com")).rejects.toThrow("Cannot add yourself as friend");
+  });
+
+  it("deleteFriend(userId, friendId) triggers two delete operations", async () => {
+    await expect(svc.deleteFriend("u1", "u2")).resolves.toBeUndefined();
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+});
+
+import { FriendsController } from '../server/src/controllers/friendController';
+
+describe('Friendship Management (controller)', () => {
+  let controller: FriendsController;
+
+  function makeRes() {
+    let statusCode = 200;
+    let body: any = undefined;
+    const res: any = {
+      status(code: number) {
+        statusCode = code;
+        return res;
+      },
+      json(obj: any) {
+        body = obj;
+        return res;
+      },
+      send(obj: any) {
+        body = obj;
+        return res;
+      },
+      _status() {
+        return statusCode;
+      },
+      _body() {
+        return body;
+      },
+    };
+    return res;
+  }
+
+  beforeEach(() => {
+    mockDb.query.mockClear();
+    mockDb.get.mockClear();
+    mockDb.run.mockClear();
+    controller = new FriendsController();
+  });
+
+  it('gets friends via controller', async () => {
+    const req: any = { params: { userId: 'u123' } };
+    const res = makeRes();
+
+    await controller.getFriends(req, res);
+
+    expect(res._status()).toBe(200);
+    expect(Array.isArray(res._body())).toBe(true);
+    expect(res._body()[0]).toHaveProperty('username', 'bob');
+    expect(mockDb.query).toHaveBeenCalled();
+  });
+
+  it('adds friend via controller', async () => {
+    const req: any = { params: { userId: 'u1' }, body: { email: 'exists@example.com' } };
+    const res = makeRes();
+
+    await controller.addFriendByEmail(req, res);
+
+    expect(res._status()).toBe(200);
+    expect(mockDb.get).toHaveBeenCalled();
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects self-friendship via controller', async () => {
+    mockDb.get.mockImplementationOnce(() => ({ id: 'same-id' }));
+    const req: any = { params: { userId: 'same-id' }, body: { email: 'exists@example.com' } };
+    const res = makeRes();
+
+    await controller.addFriendByEmail(req, res);
+
+    expect(res._status()).toBe(400);
+    expect(res._body()).toHaveProperty('error');
+  });
+
+  it('deletes friend via controller', async () => {
+    const req: any = { params: { userId: 'u1', friendId: 'u2' } };
+    const res = makeRes();
+
+    await controller.deleteFriend(req, res);
+
+    expect(res._status()).toBe(200);
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+});
+
+

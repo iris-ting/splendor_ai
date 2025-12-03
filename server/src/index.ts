@@ -16,6 +16,7 @@ import { GameSocketHandler } from './sockets/gameSocket';
 import { GameService } from './services/gameService';
 import { AchievementService } from './services/achievementService';
 import friendsRoutes from './routes/friendRoutes';
+import { PresenceSocketHandler } from './sockets/presenceSocket';
 
 dotenv.config();
 
@@ -113,6 +114,11 @@ app.get('/health', (req, res) => {
 // Socket.IO handling
 const gameSocketHandler = new GameSocketHandler(io, gameService);
 gameSocketHandler.initialize();
+
+// Kyle: Presence Socket Handler
+const presence = new PresenceSocketHandler(io);
+presence.initialize();
+
 
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {

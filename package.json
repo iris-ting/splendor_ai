@@ -32,12 +32,15 @@
     "concurrently": "^8.2.2",
     "fast-check": "^4.3.0",
     "kill-port": "^2.0.1",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
     "supertest": "^7.1.4",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
   },
   "dependencies": {
     "@types/express": "^5.0.6",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "supertest": "^7.1.4"
   }
 }

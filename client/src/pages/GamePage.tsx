@@ -543,8 +543,12 @@ const GamePage: React.FC = () => {
         }}
       >
         {chatMessages.map((m, idx) => (
-          <Typography key={idx} sx={{ fontSize: "0.8rem" }}>
-            {m.message}
+          <Typography key={`${m.timestamp}-${idx}`} sx={{ fontSize: "0.8rem" }}>
+            <strong style={{ color: "lightblue" }}>{m.sender}:</strong>
+            <span style={{ marginLeft: 8 }}>{m.message}</span>
+            <span style={{ marginLeft: 8, color: "rgba(255,255,255,0.7)", fontSize: "0.75rem" }}>
+              {new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </span>
           </Typography>
         ))}
       </Box>

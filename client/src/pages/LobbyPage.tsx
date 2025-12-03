@@ -1,5 +1,5 @@
-import React, { Fragment, useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { Fragment, useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   Box,
   Typography,
@@ -17,15 +17,53 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  DialogContentText
-} from '@mui/material';
-import { ContentCopy, Share, ExitToApp, PersonRemove } from '@mui/icons-material';
-import { Game, GameState } from '../../../shared/types/game';
-import { UserStats } from '../../../shared/types/user';
-import { gameService } from '../services/gameService';
-import { userServiceClient } from '../services/userServiceClient';
+  DialogContentText,
+} from "@mui/material";
+import { ContentCopy, Share, ExitToApp, PersonRemove, Group } from "@mui/icons-material";
+import { Game, GameState } from "../../../shared/types/game";
+import { UserStats } from "../../../shared/types/user";
+import { gameService } from "../services/gameService";
+import { userServiceClient } from "../services/userServiceClient";
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
 import { useAuth } from "../contexts/AuthContext";
+import { presenceSocketService, PresenceState } from "../services/presenceSocketService";
+
+export interface FriendInfoMinimal {
+  friendId: string;
+}
+
+export function canInvite(
+  gameId: string | null | undefined,
+  currentPlayerId: string | null | undefined,
+  friendUserId: string | null | undefined,
+  friends: FriendInfoMinimal[] | null | undefined
+): boolean {
+  if (!gameId) return false;
+  if (!currentPlayerId) return false;
+  if (!friendUserId) return false;
+  if (currentPlayerId === friendUserId) return false; // don't invite yourself
+  if (!friends || !Array.isArray(friends)) return false;
+
+  const isFriend = friends.some((f) => f.friendId === friendUserId);
+  if (!isFriend) return false;
+
+  return true;
+}
+
+export async function sendInviteIfValid(
+  gameId: string | null | undefined,
+  currentPlayerId: string | null | undefined,
+  friendUserId: string | null | undefined,
+  friends: FriendInfoMinimal[] | null | undefined,
+  gameServiceInstance: { invitePlayer: (gameId: string, fromUserId: string, toUserId: string) => Promise<void> },
+  setInviteSuccessFn?: (v: boolean) => void
+): Promise<boolean> {
+  if (!canInvite(gameId, currentPlayerId, friendUserId, friends)) return false;
+
+  await gameServiceInstance.invitePlayer(gameId as string, currentPlayerId as string, friendUserId as string);
+  if (setInviteSuccessFn) setInviteSuccessFn(true);
+  return true;
+}
 
 const LobbyPage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
@@ -40,16 +78,16 @@ const LobbyPage: React.FC = () => {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [playerStats, setPlayerStats] = useState<Map<string, UserStats>>(new Map());
   const [playerRanks, setPlayerRanks] = useState<Map<string, number>>(new Map());
+  const [presence, setPresence] = useState<PresenceState[]>([]);
+
+  
 
   // Kyle
   const [friends, setFriends] = useState<FriendInfo[]>([]);
   const [inviteSuccess, setInviteSuccess] = useState(false);
   const handleInvite = async (friendUserId: string) => {
-    if (!gameId || !currentPlayerId) return;
-
     try {
-      await gameService.invitePlayer(gameId, currentPlayerId, friendUserId);
-      setInviteSuccess(true);
+      await sendInviteIfValid(gameId, currentPlayerId, friendUserId, friends, gameService, setInviteSuccess);
     } catch (err) {
       console.error("Failed to send invite:", err);
       alert("Failed to send invite");
@@ -66,11 +104,14 @@ const LobbyPage: React.FC = () => {
     }
   };
 
-
+  const isFriend = (userId: string | null | undefined) => {
+    if (!userId) return false;
+    return friends.some((f) => f.friendId === userId);
+  };
 
   // Get current player ID on mount
   useEffect(() => {
-    const playerId = localStorage.getItem('currentPlayerId');
+    const playerId = localStorage.getItem("currentPlayerId");
     setCurrentPlayerId(playerId);
   }, []);
 
@@ -84,13 +125,13 @@ const LobbyPage: React.FC = () => {
     const fetchPlayerStatsAndRanks = async () => {
       const statsMap = new Map<string, UserStats>();
       const ranksMap = new Map<string, number>();
-      
+
       for (const player of game.players) {
         if (player.userId) {
           try {
             const stats = await userServiceClient.getUserStats(player.userId);
             statsMap.set(player.userId, stats);
-            
+
             const rank = await userServiceClient.getUserLeaderboardRank(player.userId);
             if (rank !== null) {
               ranksMap.set(player.userId, rank);
@@ -100,7 +141,7 @@ const LobbyPage: React.FC = () => {
           }
         }
       }
-      
+
       setPlayerStats(statsMap);
       setPlayerRanks(ranksMap);
     };
@@ -120,27 +161,27 @@ const LobbyPage: React.FC = () => {
         if (currentPlayerId) {
           loadFriends();
         }
-        
+
         // Check if the current player is still in the game
         if (currentPlayerId) {
-          const isPlayerInGame = gameData.players.some(p => p.id === currentPlayerId);
+          const isPlayerInGame = gameData.players.some((p) => p.id === currentPlayerId);
           if (!isPlayerInGame) {
             // Player has been kicked or removed, redirect to home
-            console.log('Player no longer in game, redirecting to home');
-            navigate('/');
+            console.log("Player no longer in game, redirecting to home");
+            navigate("/");
             return;
           }
         }
 
         // If game has started, redirect all players to the game page
-        if (gameData.state === 'in_progress') {
-          console.log('Game has started, redirecting to game page');
+        if (gameData.state === "in_progress") {
+          console.log("Game has started, redirecting to game page");
           navigate(`/game/${gameId}`);
           return;
         }
       } catch (error) {
-        console.error('Error fetching game:', error);
-        navigate('/');
+        console.error("Error fetching game:", error);
+        navigate("/");
       } finally {
         setLoading(false);
       }
@@ -154,21 +195,35 @@ const LobbyPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [gameId, navigate, currentPlayerId]);
 
+  useEffect(() => {
+    if (!user) return;
+
+    presenceSocketService.connect(user.id);
+    presenceSocketService.onPresenceUpdate((list) => {
+      setPresence(list);
+    });
+
+    return () => presenceSocketService.disconnect();
+  }, [user]);
+
+  const onlineFriendIds = presence.filter((p) => p.isOnline).map((p) => p.userId);
+  const onlineFriendsCount = friends.filter((f) => onlineFriendIds.includes(f.friendId)).length;
+
   const copyInviteLink = async () => {
     if (!gameId) return;
-    
+
     const inviteLink = `${window.location.origin}/invite/${gameId}`;
-    
+
     try {
       await navigator.clipboard.writeText(inviteLink);
       setCopySuccess(true);
     } catch (err) {
       // Fallback for browsers that don't support clipboard API
-      const textArea = document.createElement('textarea');
+      const textArea = document.createElement("textarea");
       textArea.value = inviteLink;
       document.body.appendChild(textArea);
       textArea.select();
-      document.execCommand('copy');
+      document.execCommand("copy");
       document.body.removeChild(textArea);
       setCopySuccess(true);
     }
@@ -182,26 +237,26 @@ const LobbyPage: React.FC = () => {
     if (!gameId) {
       return;
     }
-    
+
     // Get current player ID from localStorage
-    let currentPlayerId = localStorage.getItem('currentPlayerId');
-    
+    let currentPlayerId = localStorage.getItem("currentPlayerId");
+
     // If no currentPlayerId in localStorage, use the first player as fallback
     if (!currentPlayerId && game?.players && game.players.length > 0) {
       currentPlayerId = game.players[0].id;
     }
-    
+
     if (!currentPlayerId) {
-      console.error('No current player ID found');
+      console.error("No current player ID found");
       return;
     }
-    
+
     setIsEndingGame(true);
     try {
       await gameService.endGame(gameId, currentPlayerId);
-      navigate('/');
+      navigate("/");
     } catch (error) {
-      console.error('Error ending game:', error);
+      console.error("Error ending game:", error);
     } finally {
       setIsEndingGame(false);
       setEndGameDialogOpen(false);
@@ -220,12 +275,12 @@ const LobbyPage: React.FC = () => {
     if (!gameId || !currentPlayerId) {
       return;
     }
-    
+
     try {
       await gameService.leaveGame(gameId, currentPlayerId);
-      navigate('/');
+      navigate("/");
     } catch (error) {
-      console.error('Error leaving game:', error);
+      console.error("Error leaving game:", error);
     }
   };
 
@@ -233,34 +288,34 @@ const LobbyPage: React.FC = () => {
     if (!gameId || !currentPlayerId) {
       return;
     }
-    
+
     try {
       await gameService.kickPlayer(gameId, currentPlayerId, playerIdToKick);
       // The game state will be updated automatically by the polling mechanism
     } catch (error) {
-      console.error('Error kicking player:', error);
+      console.error("Error kicking player:", error);
     }
   };
 
   // Calculate rank based on games won
   const getRank = (gamesWon: number): string => {
-    if (gamesWon >= 100) return 'Legend';
-    if (gamesWon >= 50) return 'Master';
-    if (gamesWon >= 25) return 'Expert';
-    if (gamesWon >= 10) return 'Advanced';
-    if (gamesWon >= 5) return 'Intermediate';
-    if (gamesWon >= 1) return 'Novice';
-    return 'Beginner';
+    if (gamesWon >= 100) return "Legend";
+    if (gamesWon >= 50) return "Master";
+    if (gamesWon >= 25) return "Expert";
+    if (gamesWon >= 10) return "Advanced";
+    if (gamesWon >= 5) return "Intermediate";
+    if (gamesWon >= 1) return "Novice";
+    return "Beginner";
   };
 
   const getRankColor = (gamesWon: number): string => {
-    if (gamesWon >= 100) return '#FF69B4'; // Legend - Hot Pink
-    if (gamesWon >= 50) return '#FFD700';  // Master - Gold
-    if (gamesWon >= 25) return '#9370DB';  // Expert - Purple
-    if (gamesWon >= 10) return '#4169E1';  // Advanced - Royal Blue
-    if (gamesWon >= 5) return '#32CD32';   // Intermediate - Lime Green
-    if (gamesWon >= 1) return '#87CEEB';   // Novice - Sky Blue
-    return '#FFFFFF';                       // Beginner - White
+    if (gamesWon >= 100) return "#FF69B4"; // Legend - Hot Pink
+    if (gamesWon >= 50) return "#FFD700"; // Master - Gold
+    if (gamesWon >= 25) return "#9370DB"; // Expert - Purple
+    if (gamesWon >= 10) return "#4169E1"; // Advanced - Royal Blue
+    if (gamesWon >= 5) return "#32CD32"; // Intermediate - Lime Green
+    if (gamesWon >= 1) return "#87CEEB"; // Novice - Sky Blue
+    return "#FFFFFF"; // Beginner - White
   };
 
   const handleStartGame = async () => {
@@ -274,7 +329,7 @@ const LobbyPage: React.FC = () => {
       // Navigate to the game page after successfully starting
       navigate(`/game/${gameId}`);
     } catch (error) {
-      console.error('Error starting game:', error);
+      console.error("Error starting game:", error);
       setIsStartingGame(false);
     }
   };
@@ -435,6 +490,16 @@ const LobbyPage: React.FC = () => {
                       primary={
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                           <Typography sx={{ color: "white" }}>{player.name}</Typography>
+                          {isFriend(player.userId) && (
+                            <Tooltip title="Friend">
+                              <Group
+                                sx={{
+                                  color: "rgba(135, 206, 250, 0.9)",
+                                  fontSize: "1.2rem",
+                                }}
+                              />
+                            </Tooltip>
+                          )}
                           {isGuest ? (
                             <Chip
                               label="Guest"
@@ -502,12 +567,11 @@ const LobbyPage: React.FC = () => {
               })}
             </List>
           </Paper>
-
-          {/* Kyle */}
-          {!isAuthenticated ? null : (
+          {/* Kyle Friends */}
+          {isAuthenticated && (
             <Fragment>
               <Typography variant="h6" gutterBottom sx={{ color: "white" }}>
-                Friends
+                Friends ({onlineFriendsCount}/{friends.length})
               </Typography>
 
               <Box sx={{ mb: 3 }}>
@@ -519,33 +583,55 @@ const LobbyPage: React.FC = () => {
                   }}
                 >
                   <List>
-                    {friends.map((friend) => (
-                      <ListItem
-                        key={friend.id}
-                        secondaryAction={
-                          <Button
-                            onClick={() => handleInvite(friend.friendId)}
-                            variant="outlined"
-                            size="small"
-                            sx={{
-                              color: "white",
-                              borderColor: "rgba(255,255,255,0.3)",
-                              "&:hover": {
-                                borderColor: "#FFD700",
-                                backgroundColor: "rgba(255, 215, 0, 0.1)",
-                              },
-                            }}
+                    {friends
+                      .filter((friend) => !game.players.some((p) => p.userId === friend.friendId))
+                      .map((friend) => {
+                        const isOnline = onlineFriendIds.includes(friend.friendId);
+
+                        return (
+                          <ListItem
+                            key={friend.friendId}
+                            secondaryAction={
+                              <Button
+                                onClick={() => handleInvite(friend.friendId)}
+                                variant="outlined"
+                                size="small"
+                                disabled={!isOnline}
+                                sx={{
+                                  color: isOnline ? "white" : "gray",
+                                  borderColor: isOnline ? "rgba(255,255,255,0.3)" : "rgba(128,128,128,0.3)",
+                                  "&:hover": isOnline
+                                    ? {
+                                        borderColor: "#FFD700",
+                                        backgroundColor: "rgba(255, 215, 0, 0.1)",
+                                      }
+                                    : {},
+                                }}
+                              >
+                                {isOnline ? "Invite" : "Offline"}
+                              </Button>
+                            }
                           >
-                            Invite
-                          </Button>
-                        }
-                      >
-                        <ListItemText
-                          primary={<Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>}
-                          secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
-                        />
-                      </ListItem>
-                    ))}
+                            <ListItemText
+                              primary={
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                  {/* online dot */}
+                                  <Box
+                                    sx={{
+                                      width: 10,
+                                      height: 10,
+                                      borderRadius: "50%",
+                                      backgroundColor: isOnline ? "#4caf50" : "gray",
+                                    }}
+                                  />
+                                  <Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>
+                                </Box>
+                              }
+                              secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}
+                            />
+                          </ListItem>
+                        );
+                      })}
                   </List>
                 </Paper>
               </Box>

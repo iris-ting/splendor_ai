@@ -40,10 +40,13 @@ export class GameService {
   private notificationService: NotificationService;
   private achievementService: AchievementService;
   private userService: UserService;
-  private spectatorMessages: Map<string, string> = new Map();
+  private spectatorMessages: Map<
+    string,
+    { sender: string; message: string; timestamp: number }[]
+  > = new Map();
 
-  constructor() {
-    this.notificationService = new NotificationService();
+  constructor(notificationService?: NotificationService) {
+    this.notificationService = notificationService ?? new NotificationService();
     this.achievementService = new AchievementService();
     this.userService = new UserService();
   }
@@ -53,6 +56,11 @@ export class GameService {
     const game = this.games.get(gameId);
     if (!game) {
       throw new Error("Game not found");
+    }
+
+    // Prevent inviting yourself
+    if (fromUserId === toUserId) {
+      throw new Error("Cannot invite yourself");
     }
 
     const players = game.getPlayers();
@@ -280,6 +288,9 @@ export class GameService {
     // Update statistics even for terminated games
     await this.handleGameCompletion(game);
 
+    // delete the spectator messages when game ends
+    this.spectatorMessages.delete(gameId);
+
     return DomainToDTOMapper.mapGame(game);
   }
 
@@ -382,14 +393,22 @@ export class GameService {
     return game;
   }
 
-  // Store spectator message (temporary, wiped when game ends)
-  setSpectatorMessage(gameId: string, text: string) {
-    this.spectatorMessages.set(gameId, text);
+  // add the spectator message (append to the game's history)
+  setSpectatorMessage(gameId: string, message: string, sender = 'spectator') {
+    const list = this.spectatorMessages.get(gameId) ?? [];
+    list.push({ sender, message, timestamp: Date.now() });
+    this.spectatorMessages.set(gameId, list);
   }
 
-  // Retrieve spectator message
+  getSpectatorMessages(gameId: string) {
+    return this.spectatorMessages.get(gameId) ?? [];
+  }
+
+  // get the latest spectator message
   getSpectatorMessage(gameId: string): string {
-    return this.spectatorMessages.get(gameId) || "";
+    const list = this.spectatorMessages.get(gameId);
+    if (!list || list.length === 0) return '';
+    return list[list.length - 1].message;
   }
 
   /**

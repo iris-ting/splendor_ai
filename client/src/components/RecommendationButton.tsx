@@ -12,13 +12,11 @@ interface RecommendationButtonProps {
 }
 
 const RecommendationButton: React.FC<RecommendationButtonProps> = ({ game, currentPlayerId }) => {
-  console.log('>>> RecommendationButton rendered');
   const [open, setOpen] = useState(false);
   const [recommendation, setRecommendation] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Handle click: if we have game + playerId send full game state to server recommendation route,
-  // otherwise perform a lightweight connectivity test (test prompt).
+  // Handle click: if we have game + playerId send full game state to server recommendation route
   const handleOpen = async () => {
 
     // open overlay and show loading
@@ -26,7 +24,7 @@ const RecommendationButton: React.FC<RecommendationButtonProps> = ({ game, curre
     setOpen(true);
     setLoading(true);   
 
-    // If we don't have full game context, show a simple error message instead of running a connectivity test.
+    // If we don't have full game context, show a simple error message.
     if (!game || !currentPlayerId) {
       setRecommendation({ title: "Couldn't get game state", card: null, cardId: '', rationale: "Can't get current game state." });
       setLoading(false);

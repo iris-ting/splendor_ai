@@ -31,7 +31,12 @@
     "concurrently": "^8.2.2",
     "fast-check": "^4.3.0",
     "kill-port": "^2.0.1",
+    "supertest": "^7.1.4",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "undici": "^7.16.0"
   }
 }

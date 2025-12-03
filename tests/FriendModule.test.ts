@@ -337,3 +337,61 @@ describe("Online Presence (integration)", () => {
     await new Promise<void>((res) => httpServer.close(() => res()));
   }, 5000);
 });
+
+
+// =====================================
+// Lobby Friend Invitations - Unit Test
+// =====================================
+// These tests verify that the GameService correctly invokes the
+// NotificationService with the expected arguments when sending a
+// valid game invite. They also ensure that invalid scenarios, such
+// as attempting to invite oneself, are properly rejected without
+// triggering any notification logic.
+
+import { GameService } from "../server/src/services/gameService";
+import { GameFactory } from "../server/src/domain/GameFactory";
+
+describe("Lobby Friend Invitations (unit)", () => {
+  let svc: GameService;
+  const gameId = "g-test-1";
+  const hostPlayerId = "p-host";
+  const fromUserId = "user-from";
+  const toUserId = "user-to";
+
+  // prepare a reusable game instance for tests
+  let game: any;
+  beforeEach(() => {
+    game = GameFactory.createGame(gameId, hostPlayerId, "lobby-test", false, undefined);
+    const player = GameFactory.createPlayer(hostPlayerId, "Host", fromUserId);
+    game.addPlayer(player);
+  });
+
+  it("gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) calls NotificationService.createNotification for a valid invite", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await svc.invitePlayerToGame(gameId, fromUserId, toUserId);
+
+    expect(mockNotification.createNotification).toHaveBeenCalledTimes(1);
+    const arg = mockNotification.createNotification.mock.calls[0][0];
+    expect(arg).toMatchObject({
+      userId: toUserId,
+      type: "game_invite",
+      data: { invite: true, gameId },
+    });
+  });
+
+  it("gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) rejects inviting yourself and does not call NotificationService", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await expect(svc.invitePlayerToGame(gameId, fromUserId, fromUserId)).rejects.toThrow("Cannot invite yourself");
+
+    expect(mockNotification.createNotification).not.toHaveBeenCalled();
+  });
+});
+

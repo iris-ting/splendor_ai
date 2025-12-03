@@ -41,8 +41,8 @@ export class GameService {
     { sender: string; message: string; timestamp: number }[]
   > = new Map();
 
-  constructor() {
-    this.notificationService = new NotificationService();
+  constructor(notificationService?: NotificationService) {
+    this.notificationService = notificationService ?? new NotificationService();
   }
 
   // Kyle: Invite player to game
@@ -50,6 +50,11 @@ export class GameService {
     const game = this.games.get(gameId);
     if (!game) {
       throw new Error("Game not found");
+    }
+
+    // Prevent inviting yourself
+    if (fromUserId === toUserId) {
+      throw new Error("Cannot invite yourself");
     }
 
     const players = game.getPlayers();

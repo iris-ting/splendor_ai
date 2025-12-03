@@ -169,7 +169,7 @@ import { PresenceSocketHandler } from "../server/src/sockets/presenceSocket";
 
 import { createServer } from "http";
 import { Server as IOServer } from "socket.io";
-import { PresenceSocketService } from "../client/src/services/PresenceSocketService";
+import { PresenceSocketService } from "../client/src/services/presenceSocketService";
 
 class FakeNamespace {
   private connectionHandler: ((socket: any) => void) | null = null;

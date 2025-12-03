@@ -71,6 +71,7 @@ describe("Friendship Management (unit)", () => {
 // request handling, response formatting, and error propagation.
 // The goal is to confirm end-to-end behavior at the controller level
 // without touching real storage.
+
 import { FriendsController } from "../server/src/controllers/friendController";
 
 describe("Friendship Management (integration)", () => {
@@ -288,10 +289,6 @@ describe("Online Presence (Unit)", () => {
 // The goal is to verify that real socket.io connections can register,
 // emit presence updates, trigger server-side state changes, and receive
 // the corresponding presence-state broadcasts.
-
-function once<T = any>(socket: any, evt: string) {
-  return new Promise<T>((resolve) => socket.once(evt, resolve));
-}
 
 describe("Online Presence (integration)", () => {
   it("frontend and backend socket interactions produce presence broadcasts", async () => {

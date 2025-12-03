@@ -279,4 +279,61 @@ describe("Online Presence (Unit)", () => {
 });
 
 
+// =====================================
+// Online Presence - Integration Test
+// =====================================
+// These tests exercise the full interaction between the frontend
+// PresenceSocketService and the backend presenceSocket handler.
+// The goal is to verify that real socket.io connections can register,
+// emit presence updates, trigger server-side state changes, and receive
+// the corresponding presence-state broadcasts.
 
+function once<T = any>(socket: any, evt: string) {
+  return new Promise<T>((resolve) => socket.once(evt, resolve));
+}
+
+describe("Online Presence (integration)", () => {
+  it("frontend and backend socket interactions produce presence broadcasts", async () => {
+    const httpServer = createServer();
+    await new Promise<void>((res) => httpServer.listen(0, res));
+    const port = (httpServer.address() as any).port;
+
+    const ioServer = new IOServer(httpServer);
+    const handler = new PresenceSocketHandler(ioServer as any);
+    handler.initialize();
+
+    const svcA = new PresenceSocketService();
+    await svcA.connect("user-A", `http://localhost:${port}`);
+    const first = await new Promise<any>((resolve) => svcA.onPresenceUpdate(resolve));
+    expect(Array.isArray(first)).toBe(true);
+    const aEntry = first.find((e: any) => e.userId === "user-A");
+    expect(aEntry).toBeDefined();
+    expect(aEntry.isOnline).toBe(true);
+
+    const svcB = new PresenceSocketService();
+    await svcB.connect("user-B", `http://localhost:${port}`);
+    const second = await new Promise<any>((resolve) => svcB.onPresenceUpdate(resolve));
+    expect(Array.isArray(second)).toBe(true);
+    const bEntry = second.find((e: any) => e.userId === "user-B");
+    const aEntry2 = second.find((e: any) => e.userId === "user-A");
+    expect(bEntry).toBeDefined();
+    expect(bEntry.isOnline).toBe(true);
+    expect(aEntry2).toBeDefined();
+    expect(aEntry2.isOnline).toBe(true);
+
+    svcA.disconnect();
+
+    const third = await new Promise<any>((resolve) => svcB.onPresenceUpdate(resolve));
+    expect(Array.isArray(third)).toBe(true);
+    const aAfter = third.find((e: any) => e.userId === "user-A");
+    const bAfter = third.find((e: any) => e.userId === "user-B");
+    expect(bAfter).toBeDefined();
+    expect(bAfter.isOnline).toBe(true);
+    expect(aAfter).toBeDefined();
+    expect(aAfter.isOnline).toBe(false);
+
+    svcB.disconnect();
+    await ioServer.close();
+    await new Promise<void>((res) => httpServer.close(() => res()));
+  }, 5000);
+});

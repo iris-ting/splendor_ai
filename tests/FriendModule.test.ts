@@ -340,7 +340,53 @@ describe("Online Presence (integration)", () => {
 
 
 // =====================================
-// Lobby Friend Invitations - Unit Test
+// Lobby Invite Validation - Unit Tests
+// =====================================
+// These tests verify that the LobbyPage.tsx sendInviteIfValid function
+// correctly checks preconditions before calling GameService.invitePlayer.
+// The goal is to ensure that invalid invites (no gameId, self-invite,
+// non-friend invite) are rejected early, while valid invites proceed
+// to call the GameService as expected.
+
+import { sendInviteIfValid } from "../client/src/pages/LobbyPage";
+
+describe("Lobby invite validation (unit)", () => {
+  const friends = [{ friendId: "f-1" }, { friendId: "user-two" }];
+
+  it("LobbyPage.tsx sendInviteIfValid(...) does not call gameService.invitePlayer when no gameId is provided", async () => {
+    const mockGameService = { invitePlayer: vi.fn().mockResolvedValue(undefined) } as any;
+    const called = await sendInviteIfValid(null, "player-1", "f-1", friends as any, mockGameService);
+    expect(called).toBe(false);
+    expect(mockGameService.invitePlayer).not.toHaveBeenCalled();
+  });
+
+  it("LobbyPage.tsx sendInviteIfValid(...) does not call gameService.invitePlayer when inviting yourself", async () => {
+    const mockGameService = { invitePlayer: vi.fn().mockResolvedValue(undefined) } as any;
+    const called = await sendInviteIfValid("g1", "me", "me", friends as any, mockGameService);
+    expect(called).toBe(false);
+    expect(mockGameService.invitePlayer).not.toHaveBeenCalled();
+  });
+
+  it("LobbyPage.tsx sendInviteIfValid(...) does not call gameService.invitePlayer when friendUserId is not in friends list", async () => {
+    const mockGameService = { invitePlayer: vi.fn().mockResolvedValue(undefined) } as any;
+    const called = await sendInviteIfValid("g1", "player-1", "not-a-friend", friends as any, mockGameService);
+    expect(called).toBe(false);
+    expect(mockGameService.invitePlayer).not.toHaveBeenCalled();
+  });
+
+  it("LobbyPage.tsx sendInviteIfValid(...) calls gameService.invitePlayer when all preconditions are met", async () => {
+    const mockGameService = { invitePlayer: vi.fn().mockResolvedValue(undefined) } as any;
+    const setInviteSuccess = vi.fn();
+    const called = await sendInviteIfValid("g1", "player-1", "f-1", friends as any, mockGameService, setInviteSuccess);
+    expect(called).toBe(true);
+    expect(mockGameService.invitePlayer).toHaveBeenCalledTimes(1);
+    expect(setInviteSuccess).toHaveBeenCalledWith(true);
+  });
+});
+
+
+// =====================================
+// Game Invite Notifications - Unit Test
 // =====================================
 // These tests verify that the GameService correctly invokes the
 // NotificationService with the expected arguments when sending a
@@ -351,7 +397,7 @@ describe("Online Presence (integration)", () => {
 import { GameService } from "../server/src/services/gameService";
 import { GameFactory } from "../server/src/domain/GameFactory";
 
-describe("Lobby Friend Invitations (unit)", () => {
+describe("Game Invite Notifications (unit)", () => {
   let svc: GameService;
   const gameId = "g-test-1";
   const hostPlayerId = "p-host";
@@ -394,4 +440,7 @@ describe("Lobby Friend Invitations (unit)", () => {
     expect(mockNotification.createNotification).not.toHaveBeenCalled();
   });
 });
+
+
+
 

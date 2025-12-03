@@ -24,7 +24,15 @@ describe('AchievementService - Failure Mode Tests', () => {
     vi.spyOn(DatabaseConnection, 'getInstance').mockReturnValue(mockDb);
     
     // Mock NotificationService constructor
-    vi.spyOn(NotificationService.prototype, 'createNotification').mockResolvedValue(undefined as any);
+    vi.spyOn(NotificationService.prototype, 'createNotification').mockResolvedValue({
+      id: 'test-notification',
+      userId: 'test-user',
+      type: 'achievement_earned',
+      title: 'Test Achievement',
+      message: 'Test message',
+      isRead: false,
+      createdAt: new Date()
+    } as any);
 
     // Create service instance
     achievementService = new AchievementService();
@@ -65,7 +73,7 @@ describe('AchievementService - Failure Mode Tests', () => {
     });
   });
 
-  describe('C. Non-existent Achievement References', () => {
+  describe('Non-existent Achievement References', () => {
     it('should handle malformed achievement data gracefully', async () => {
       const invalidAchievements = [
         { id: 1, name: null, condition_type: 'games_played', condition_value: 10 },
@@ -76,7 +84,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       mockDb.all.mockResolvedValue(invalidAchievements);
       mockDb.get.mockReturnValue(null);
 
-      const gameData = { games_played: 15 };
+      const gameData = { won: false, prestige: 15, cardsPurchased: 5, noblesAcquired: 2 };
       const result = await achievementService.processGameAchievements('user1', gameData);
       
       expect(result).toBeDefined();
@@ -84,13 +92,13 @@ describe('AchievementService - Failure Mode Tests', () => {
     });
   });
 
-  describe('D. Database and System Failures', () => {
+  describe('Database and System Failures', () => {
     it('should handle all database operation failures gracefully', async () => {
       // Test query failure
       mockDb.all.mockRejectedValueOnce(new Error('Database query failed'));
       
       try {
-        const result1 = await achievementService.processGameAchievements('user1', { games_played: 15 });
+        const result1 = await achievementService.processGameAchievements('user1', { won: true, prestige: 15, cardsPurchased: 5, noblesAcquired: 2 });
         expect(result1).toBeDefined();
       } catch (error) {
         expect(error).toBeDefined();
@@ -102,7 +110,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       mockDb.run.mockRejectedValue(new Error('Database write failed'));
 
       try {
-        const result2 = await achievementService.processGameAchievements('user1', { games_played: 15 });
+        const result2 = await achievementService.processGameAchievements('user1', { won: true, prestige: 15, cardsPurchased: 5, noblesAcquired: 2 });
         expect(result2).toBeDefined();
       } catch (error) {
         expect(error).toBeDefined();
@@ -120,7 +128,7 @@ describe('AchievementService - Failure Mode Tests', () => {
     });
   });
 
-  describe('E. User ID Validation', () => {
+  describe('User ID Validation', () => {
     it('should handle all invalid user ID scenarios safely', async () => {
       mockDb.all.mockResolvedValue([]);
       
@@ -145,7 +153,7 @@ describe('AchievementService - Failure Mode Tests', () => {
     });
   });
 
-  describe('F. Notification System Failures', () => {
+  describe('Notification System Failures', () => {
     it('should handle all notification service failures gracefully', async () => {
       const achievements = [{
         id: 1,
@@ -164,7 +172,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       vi.spyOn(NotificationService.prototype, 'createNotification')
         .mockRejectedValueOnce(new Error('Notification service unavailable'));
 
-      const result1 = await achievementService.processGameAchievements('user1', { games_played: 15 });
+      const result1 = await achievementService.processGameAchievements('user1', { won: true, prestige: 15, cardsPurchased: 5, noblesAcquired: 2 });
       expect(result1).toBeDefined();
       expect(Array.isArray(result1)).toBe(true);
 
@@ -173,12 +181,12 @@ describe('AchievementService - Failure Mode Tests', () => {
       vi.spyOn(NotificationService.prototype, 'createNotification')
         .mockRejectedValueOnce(new Error('Network timeout'));
 
-      const result2 = await achievementService.updateAchievementProgress('user1', 1, 100, true);
+      const result2 = await achievementService.updateAchievementProgress('user1', 'games_won' as any, 100);
       expect(result2).toBeDefined();
     });
   });
 
-  describe('G. Achievement Progress Edge Cases', () => {
+  describe('Achievement Progress Edge Cases', () => {
     it('should handle all updateAchievementProgress edge cases properly', async () => {
       // Test user already having achievement (no duplicate insertion)
       const existingAchievement = {
@@ -188,7 +196,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       };
 
       mockDb.get.mockReturnValueOnce(existingAchievement);
-      const result1 = await achievementService.updateAchievementProgress('user1', 1, 100, true);
+      const result1 = await achievementService.updateAchievementProgress('user1', 'games_won' as any, 100);
       expect(result1).toBeDefined();
       expect(mockDb.run).not.toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO user_achievements'),
@@ -200,7 +208,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       mockDb.run.mockRejectedValueOnce(new Error('Database error'));
 
       try {
-        const result2 = await achievementService.updateAchievementProgress('user1', 1, 100, true);
+        const result2 = await achievementService.updateAchievementProgress('user1', 'games_won' as any, 100);
         expect(result2).toBeDefined();
       } catch (error) {
         expect(error).toBeDefined();
@@ -211,7 +219,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       mockDb.run.mockRejectedValueOnce(new Error('Achievement not found'));
 
       try {
-        const result3 = await achievementService.updateAchievementProgress('user1', 99999, 100, true);
+        const result3 = await achievementService.updateAchievementProgress('user1', 'invalid_achievement' as any, 100);
         expect(result3).toBeDefined();
       } catch (error) {
         expect(error).toBeDefined();
@@ -219,7 +227,7 @@ describe('AchievementService - Failure Mode Tests', () => {
     });
   });
 
-  describe('H. Process Achievement Error Handling', () => {
+  describe('Process Achievement Error Handling', () => {
     it('should handle all processGameAchievements error scenarios gracefully', async () => {
       // Test with invalid data input
       mockDb.all.mockResolvedValue([]);
@@ -249,7 +257,7 @@ describe('AchievementService - Failure Mode Tests', () => {
       mockDb.run.mockRejectedValue(new Error('Write operation failed'));
 
       try {
-        const result4 = await achievementService.processGameAchievements('user1', { games_played: 15 });
+        const result4 = await achievementService.processGameAchievements('user1', { won: true, prestige: 15, cardsPurchased: 5, noblesAcquired: 2 });
         expect(Array.isArray(result4)).toBe(true);
       } catch (error) {
         expect(error).toBeDefined();

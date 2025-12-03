@@ -36,7 +36,15 @@ describe('AchievementService - Unit Tests', () => {
     vi.spyOn(DatabaseConnection, 'getInstance').mockReturnValue(mockDb);
     
     // Mock NotificationService constructor
-    vi.spyOn(NotificationService.prototype, 'createNotification').mockResolvedValue(undefined);
+    vi.spyOn(NotificationService.prototype, 'createNotification').mockResolvedValue({
+      id: 'test-notification',
+      userId: 'test-user',
+      type: 'achievement_earned',
+      title: 'Test Achievement',
+      message: 'Test message',
+      isRead: false,
+      createdAt: new Date()
+    } as any);
 
     // Create service instance
     service = new AchievementService();

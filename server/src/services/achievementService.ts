@@ -18,29 +18,34 @@ export class AchievementService {
   constructor() {
     this.db = DatabaseConnection.getInstance();
     this.notificationService = new NotificationService();
-    this.initializeDefaultAchievements();
+    // Initialize achievements asynchronously, but catch any errors to avoid unhandled rejections
+    this.initializeDefaultAchievements().catch(error => {
+      console.error('Failed to initialize default achievements:', error);
+    });
   }
 
   // Initial achievements
   private async initializeDefaultAchievements(): Promise<void> {
-    const defaultAchievements = this.getDefaultAchievements();
-    
-    // Get current achievement IDs from database
-    const currentAchievements = this.db.query(
-      'SELECT id FROM achievements'
-    ) as { id: string }[];
-    
-    const defaultIds = new Set(defaultAchievements.map(a => a.id));
-    
-    // Remove achievements that are no longer in the default list
-    for (const current of currentAchievements) {
-      if (!defaultIds.has(current.id)) {
-        console.log(`Removing deprecated achievement: ${current.id}`);
-        this.db.run('DELETE FROM achievements WHERE id = ?', [current.id]);
-        this.db.run('DELETE FROM user_achievements WHERE achievement_id = ?', [current.id]);
-        this.db.run('DELETE FROM achievement_progress WHERE achievement_id = ?', [current.id]);
+    try {
+      const defaultAchievements = this.getDefaultAchievements();
+      
+      // Get current achievement IDs from database
+      const currentAchievementsResult = this.db.query(
+        'SELECT id FROM achievements'
+      ) as { id: string }[] | undefined;
+      
+      const currentAchievements = Array.isArray(currentAchievementsResult) ? currentAchievementsResult : [];
+      const defaultIds = new Set(defaultAchievements.map(a => a.id));
+      
+      // Remove achievements that are no longer in the default list
+      for (const current of currentAchievements) {
+        if (current && current.id && !defaultIds.has(current.id)) {
+          console.log(`Removing deprecated achievement: ${current.id}`);
+          this.db.run('DELETE FROM achievements WHERE id = ?', [current.id]);
+          this.db.run('DELETE FROM user_achievements WHERE achievement_id = ?', [current.id]);
+          this.db.run('DELETE FROM achievement_progress WHERE achievement_id = ?', [current.id]);
+        }
       }
-    }
     
     // Add or update achievements
     for (const achievement of defaultAchievements) {
@@ -89,6 +94,10 @@ export class AchievementService {
           ]
         );
       }
+    }
+    } catch (error) {
+      console.error('Error in initializeDefaultAchievements:', error);
+      // Don't throw here to avoid unhandled rejections in constructor
     }
   }
 

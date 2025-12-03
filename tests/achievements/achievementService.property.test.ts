@@ -60,7 +60,7 @@ describe('AchievementService - Property-Based Tests', () => {
             );
 
             // Verify that progress value passed to database is non-negative
-            const insertCalls = mockDb.run.mock.calls.filter(call =>
+            const insertCalls = mockDb.run.mock.calls.filter((call: any) =>
               call[0].includes('INSERT INTO achievement_progress')
             );
             
@@ -69,11 +69,9 @@ describe('AchievementService - Property-Based Tests', () => {
               expect(progressParam).toBeGreaterThanOrEqual(0);
             }
 
-            const updateCalls = mockDb.run.mock.calls.filter(call =>
-              call[0].includes('UPDATE achievement_progress')
-            );
-            
-            if (updateCalls.length > 0) {
+            const updateCalls = mockDb.run.mock.calls.filter((call: any) =>
+                call[0].includes('UPDATE achievement_progress')
+            );            if (updateCalls.length > 0) {
               const progressParam = updateCalls[0][1][0]; // First parameter is progress value
               expect(progressParam).toBeGreaterThanOrEqual(0);
             }
@@ -90,8 +88,8 @@ describe('AchievementService - Property-Based Tests', () => {
       await fc.assert(
         fc.asyncProperty(
           fc.record({
-            target: fc.nat({ min: 1, max: 100 }),
-            current: fc.nat({ max: 200 })
+            target: fc.integer({ min: 1, max: 100 }),
+            current: fc.integer({ min: 0, max: 200 })
           }),
           async ({ target, current }) => {
             // Mock achievement with variable target
@@ -137,8 +135,8 @@ describe('AchievementService - Property-Based Tests', () => {
       await fc.assert(
         fc.asyncProperty(
           fc.record({
-            targetTime: fc.nat({ min: 300, max: 1800 }), // 5-30 minutes in seconds (exclude 0)
-            actualTime: fc.nat({ min: 1, max: 3600 }) // 1 second to 1 hour (exclude 0)
+            targetTime: fc.integer({ min: 300, max: 1800 }), // 5-30 minutes in seconds (exclude 0)
+            actualTime: fc.integer({ min: 1, max: 3600 }) // 1 second to 1 hour (exclude 0)
           }),
           async ({ targetTime, actualTime }) => {
             // Additional safety check to avoid 0 values (should not happen with min values set)
@@ -185,7 +183,7 @@ describe('AchievementService - Property-Based Tests', () => {
     it('should trigger noble_master achievement with 100 total nobles', async () => {
       await fc.assert(
         fc.asyncProperty(
-          fc.nat({ min: 50, max: 150 }), // Test around the threshold
+          fc.integer({ min: 50, max: 150 }), // Test around the threshold
           async (totalNobles) => {
             // Mock noble master achievement
             mockDb.query.mockReturnValue([{
@@ -230,8 +228,8 @@ describe('AchievementService - Property-Based Tests', () => {
       await fc.assert(
         fc.asyncProperty(
           fc.record({
-            noblesInGame: fc.nat({ max: 5 }), // Realistic nobles in single game
-            totalNobles: fc.nat({ min: 0, max: 120 }) // Total career nobles
+            noblesInGame: fc.integer({ min: 0, max: 5 }), // Realistic nobles in single game
+            totalNobles: fc.integer({ min: 0, max: 120 }) // Total career nobles
           }),
           async ({ noblesInGame, totalNobles }) => {
             // Mock both noble achievements
@@ -381,7 +379,7 @@ describe('AchievementService - Property-Based Tests', () => {
         await fc.assert(
           fc.asyncProperty(
             fc.record({
-              threshold: fc.nat({ min: 5, max: 100 }),
+              threshold: fc.integer({ min: 5, max: 100 }),
               achievementType: fc.constantFrom('GAMES_WON', 'CARDS_PURCHASED', 'PRESTIGE_POINTS')
             }),
             async ({ threshold, achievementType }) => {
@@ -559,8 +557,8 @@ describe('AchievementService - Property-Based Tests', () => {
               prestige: fc.nat({ max: 200 }),
               cardsPurchased: fc.nat({ max: 50 }),
               noblesAcquired: fc.nat({ max: 10 }),
-              duration: fc.nat({ min: 60, max: 7200 }), // 1 minute to 2 hours
-              noblesInGame: fc.nat({ max: 15 })
+              duration: fc.integer({ min: 60, max: 7200 }), // 1 minute to 2 hours
+              noblesInGame: fc.integer({ min: 0, max: 15 })
             }),
             async (gameStats) => {
               // Mock user stats for processGameAchievements

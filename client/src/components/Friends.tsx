@@ -1,50 +1,46 @@
-import React, { useState } from "react";
-import { IconButton, Menu, MenuItem, ListItemText, Typography, Box, Divider, TextField, Button } from "@mui/material";
-import { Group } from "@mui/icons-material";
+import React, { useEffect, useState } from "react";
+import {
+  IconButton,
+  Menu,
+  MenuItem,
+  ListItemText,
+  Typography,
+  Box,
+  Divider,
+  TextField,
+  Button
+} from "@mui/material";
+
+import { Group, PersonRemove } from "@mui/icons-material";
 import { useAuth } from "../contexts/AuthContext";
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
-import { userServiceClient } from "../services/userServiceClient";
-import { User } from "../../../shared/types/user";
+import { presenceSocketService, PresenceState } from "../services/presenceSocketService";
 
 const Friends: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [friends, setFriends] = useState<FriendInfo[]>([]);
+  const [presence, setPresence] = useState<PresenceState[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  // All user list state (testing)
-  const [allUsers, setAllUsers] = useState<User[]>([]);
+  useEffect(() => {
+    if (!user) return;
 
-  const loadAllUsers = async () => {
-    try {
-      const list = await userServiceClient.getAllUsers();
-      setAllUsers(list);
-    } catch (err) {
-      console.error("Error loading all users:", err);
-    }
-  };
+    presenceSocketService.connect(user.id);
 
-  // 開啟視窗
-  const handleClick = async (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-    if (user) {
-      await loadFriends();
-      await loadAllUsers();
-    }
-  };
+    presenceSocketService.onPresenceUpdate((list) => {
+      console.log("Presence state:", list);
+      setPresence(list);
+    });
 
-  // 關閉視窗
-  const handleClose = () => {
-    setAnchorEl(null);
-    setEmailInput("");
-    setErrorMessage("");
-  };
+    return () => {
+      presenceSocketService.disconnect();
+    };
+  }, [user]);
 
-  // 讀好友列表
   const loadFriends = async () => {
-    console.log("Kyle:", user?.id);
     if (!user) return;
     try {
       const list = await friendServiceClient.getFriends(user.id);
@@ -54,7 +50,6 @@ const Friends: React.FC = () => {
     }
   };
 
-  // 加好友
   const handleAddFriend = async () => {
     if (!emailInput.trim()) {
       setErrorMessage("Email cannot be empty");
@@ -66,9 +61,29 @@ const Friends: React.FC = () => {
       setErrorMessage("");
       await loadFriends();
     } catch (err) {
-      console.error("Add friend failed:", err);
       setErrorMessage("User not found or already added");
     }
+  };
+
+  const handleRemoveFriend = async (friendUserId: string) => {
+    if (!user) return;
+    try {
+      await friendServiceClient.removeFriend(user.id, friendUserId);
+      await loadFriends();
+    } catch (err) {
+      console.error("Error removing friend:", err);
+    }
+  };
+
+  const handleClick = async (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+    if (user) await loadFriends();
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+    setEmailInput("");
+    setErrorMessage("");
   };
 
   if (!isAuthenticated) return null;
@@ -80,16 +95,8 @@ const Friends: React.FC = () => {
       </IconButton>
 
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose} PaperProps={{ sx: { mt: 1.5, width: 360, maxHeight: 520 } }}>
-        {/* Header */}
-        <Box
-          sx={{
-            px: 2,
-            py: 1.5,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
+        
+        <Box sx={{ px: 2, py: 1.5 }}>
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
             Friends
           </Typography>
@@ -97,7 +104,6 @@ const Friends: React.FC = () => {
 
         <Divider />
 
-        {/* Add Friend */}
         <Box sx={{ px: 2, py: 2 }}>
           <TextField
             fullWidth
@@ -105,7 +111,6 @@ const Friends: React.FC = () => {
             label="Add friend by email"
             value={emailInput}
             onChange={(e) => setEmailInput(e.target.value)}
-            onKeyDown={(e) => e.stopPropagation()}
             error={!!errorMessage}
             helperText={errorMessage}
           />
@@ -116,7 +121,6 @@ const Friends: React.FC = () => {
 
         <Divider />
 
-        {/* Friend List */}
         {friends.length === 0 ? (
           <Box sx={{ px: 2, py: 4, textAlign: "center" }}>
             <Typography variant="body2" color="text.secondary">
@@ -124,51 +128,37 @@ const Friends: React.FC = () => {
             </Typography>
           </Box>
         ) : (
-          friends.map((f) => (
-            <MenuItem
-              key={f.friendId}
-              sx={{
-                py: 1.3,
-                px: 2,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              <ListItemText primary={f.username} secondary={f.email} primaryTypographyProps={{ fontWeight: 500 }} />
-            </MenuItem>
-          ))
+          friends.map((f) => {
+            const p = presence.find((p) => p.userId === f.friendId);
+            const isOnline = p?.isOnline ?? false;
+
+            return (
+              <MenuItem key={f.friendId} sx={{ py: 1.3, px: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  
+                  <Box
+                    sx={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: "50%",
+                      backgroundColor: isOnline ? "#4caf50" : "gray",
+                    }}
+                  />
+
+                  <ListItemText
+                    primary={f.username}
+                    secondary={isOnline ? "Online" : "Offline"}
+                    primaryTypographyProps={{ fontWeight: 500 }}
+                  />
+                </Box>
+
+                <IconButton edge="end" size="small" color="error" onClick={() => handleRemoveFriend(f.friendId)}>
+                  <PersonRemove fontSize="small" />
+                </IconButton>
+              </MenuItem>
+            );
+          })
         )}
-
-        <Divider sx={{ mt: 1 }} />
-
-        {/* All Users (Test Section) */}
-        {/* <Box sx={{ px: 2, py: 1 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-            All Players (Test Mode)
-          </Typography>
-        </Box> */}
-
-        {/* {allUsers.length === 0 ? (
-          <Box sx={{ px: 2, py: 3, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
-              Loading users...
-            </Typography>
-          </Box>
-        ) : (
-          allUsers.map((u) => (
-            <MenuItem
-              key={u.id}
-              sx={{
-                py: 1.1,
-                px: 2,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              <ListItemText primary={u.username} secondary={u.email} primaryTypographyProps={{ fontWeight: 500 }} />
-            </MenuItem>
-          ))
-        )} */}
       </Menu>
     </>
   );

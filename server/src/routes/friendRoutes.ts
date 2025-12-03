@@ -7,6 +7,7 @@ export default function friendsRoutes(): Router {
 
   router.get("/:userId", controller.getFriends); // 取得好友清單
   router.post("/:userId", controller.addFriendByEmail); // 加好友
+  router.delete("/:userId/:friendId", controller.deleteFriend);
 
   return router;
 }

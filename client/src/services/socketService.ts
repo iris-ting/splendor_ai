@@ -7,10 +7,13 @@ class SocketService {
   private socket: Socket | null = null;
   private gameStateCallback: ((game: Game) => void) | null = null;
 
-  connect(): void {
+  connect(userId?: string): void {
     if (this.socket?.connected) return;
 
-    this.socket = io(SOCKET_URL);
+    // Only send userId if available
+    const query = userId ? { userId } : {};
+
+    this.socket = io(SOCKET_URL, { query });
 
     this.socket.on("connect", () => {
       console.log("Socket connected:", this.socket?.id);
@@ -22,8 +25,8 @@ class SocketService {
       }
     });
 
-    this.socket.on('error', (error: { message: string }) => {
-      console.error('Socket error:', error.message);
+    this.socket.on("error", (error: { message: string }) => {
+      console.error("Socket error:", error.message);
     });
   }
 
@@ -51,7 +54,6 @@ class SocketService {
     }
   }
 
-
   joinSpectator(gameId: string): void {
     if (this.socket?.connected) {
       this.socket.emit("join-spectator", { gameId });
@@ -64,13 +66,13 @@ class SocketService {
 
   leaveGame(gameId: string, playerId: string): void {
     if (this.socket) {
-      this.socket.emit('leave-game', { gameId, playerId });
+      this.socket.emit("leave-game", { gameId, playerId });
     }
   }
 
   sendGameAction(gameId: string, action: string, payload: any): void {
     if (this.socket) {
-      this.socket.emit('game-action', { gameId, action, payload });
+      this.socket.emit("game-action", { gameId, action, payload });
     }
   }
 
@@ -93,7 +95,6 @@ class SocketService {
   onSpectatorHistory(callback: (history: { sender: string; message: string; timestamp: number }[]) => void) {
     this.socket?.on("spectator-history", callback);
   }
-
 }
 
 export const socketService = new SocketService();

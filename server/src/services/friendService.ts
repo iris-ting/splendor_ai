@@ -57,4 +57,13 @@ export class FriendsService {
 
     return;
   }
+
+  async deleteFriend(userId: string, friendId: string) {
+    // 雙向刪除
+    this.db.run(`DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, [userId, friendId]);
+
+    this.db.run(`DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, [friendId, userId]);
+
+    return;
+  }
 }

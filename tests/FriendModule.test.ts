@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 // Friendship Management - Unit Tests
 // =====================================
 // These tests validate user lookup, duplicate/self-friend detection,
-// and correct database writes by mocking all DB operations. 
+// and correct database writes by mocking all DB operations.
 // The goal is to isolate FriendsService logic without touching real storage.
 import { FriendsService } from "../server/src/services/friendService";
 
@@ -26,7 +26,6 @@ vi.mock("../server/src/infrastructure/database", () => ({
   },
 }));
 
-
 describe("Friendship Management (unit)", () => {
   let svc: FriendsService;
 
@@ -38,26 +37,26 @@ describe("Friendship Management (unit)", () => {
     svc = new FriendsService();
   });
 
-  it("getFriends(userId) returns rows using db.query", async () => {
+  it("friendService.ts getFriends(userId) returns rows using db.query", async () => {
     const rows = await svc.getFriends("some-user-id");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveProperty("username", "bob");
     expect(mockDb.query).toHaveBeenCalled();
   });
 
-  it("addFriendByEmail resolves when email exists and target is not self", async () => {
+  it("friendService.ts addFriendByEmail resolves when email exists and target is not self", async () => {
     await expect(svc.addFriendByEmail("1", "exists@example.com")).resolves.toBeUndefined();
 
     expect(mockDb.get).toHaveBeenCalled();
     expect(mockDb.run).toHaveBeenCalledTimes(2);
   });
 
-  it("addFriendByEmail throws when trying to add yourself", async () => {
+  it("friendService.ts addFriendByEmail throws when trying to add yourself", async () => {
     mockDb.get.mockImplementationOnce(() => ({ id: "same-id" }));
     await expect(svc.addFriendByEmail("same-id", "exists@example.com")).rejects.toThrow("Cannot add yourself as friend");
   });
 
-  it("deleteFriend(userId, friendId) triggers two delete operations", async () => {
+  it("friendService.ts deleteFriend(userId, friendId) triggers two delete operations", async () => {
     await expect(svc.deleteFriend("u1", "u2")).resolves.toBeUndefined();
     expect(mockDb.run).toHaveBeenCalledTimes(2);
   });
@@ -71,9 +70,9 @@ describe("Friendship Management (unit)", () => {
 // request handling, response formatting, and error propagation.
 // The goal is to confirm end-to-end behavior at the controller level
 // without touching real storage.
-import { FriendsController } from '../server/src/controllers/friendController';
+import { FriendsController } from "../server/src/controllers/friendController";
 
-describe('Friendship Management (integration)', () => {
+describe("Friendship Management (integration)", () => {
   let controller: FriendsController;
 
   function makeRes() {
@@ -109,20 +108,20 @@ describe('Friendship Management (integration)', () => {
     controller = new FriendsController();
   });
 
-  it('gets friends via controller', async () => {
-    const req: any = { params: { userId: 'u123' } };
+  it("gets friends via controller", async () => {
+    const req: any = { params: { userId: "u123" } };
     const res = makeRes();
 
     await controller.getFriends(req, res);
 
     expect(res._status()).toBe(200);
     expect(Array.isArray(res._body())).toBe(true);
-    expect(res._body()[0]).toHaveProperty('username', 'bob');
+    expect(res._body()[0]).toHaveProperty("username", "bob");
     expect(mockDb.query).toHaveBeenCalled();
   });
 
-  it('adds friend via controller', async () => {
-    const req: any = { params: { userId: 'u1' }, body: { email: 'exists@example.com' } };
+  it("adds friend via controller", async () => {
+    const req: any = { params: { userId: "u1" }, body: { email: "exists@example.com" } };
     const res = makeRes();
 
     await controller.addFriendByEmail(req, res);
@@ -132,19 +131,19 @@ describe('Friendship Management (integration)', () => {
     expect(mockDb.run).toHaveBeenCalledTimes(2);
   });
 
-  it('rejects self-friendship via controller', async () => {
-    mockDb.get.mockImplementationOnce(() => ({ id: 'same-id' }));
-    const req: any = { params: { userId: 'same-id' }, body: { email: 'exists@example.com' } };
+  it("rejects self-friendship via controller", async () => {
+    mockDb.get.mockImplementationOnce(() => ({ id: "same-id" }));
+    const req: any = { params: { userId: "same-id" }, body: { email: "exists@example.com" } };
     const res = makeRes();
 
     await controller.addFriendByEmail(req, res);
 
     expect(res._status()).toBe(400);
-    expect(res._body()).toHaveProperty('error');
+    expect(res._body()).toHaveProperty("error");
   });
 
-  it('deletes friend via controller', async () => {
-    const req: any = { params: { userId: 'u1', friendId: 'u2' } };
+  it("deletes friend via controller", async () => {
+    const req: any = { params: { userId: "u1", friendId: "u2" } };
     const res = makeRes();
 
     await controller.deleteFriend(req, res);
@@ -153,3 +152,66 @@ describe('Friendship Management (integration)', () => {
     expect(mockDb.run).toHaveBeenCalledTimes(2);
   });
 });
+
+// =====================================
+// Online Presence - Unit Tests
+// =====================================
+// These tests verify that the FriendsController correctly coperates with
+// the FriendsService and the mocked database layer, ensuring proper
+// request handling, response formatting, and error propagation.
+// The goal is to confirm end-to-end behavior at the controller level
+// without touching real storage.
+
+import { PresenceSocketHandler } from "../server/src/sockets/presenceSocket";
+
+import { createServer } from "http";
+import { Server as IOServer } from "socket.io";
+import { io as Client } from "socket.io-client";
+
+class FakeNamespace {
+  private connectionHandler: ((socket: any) => void) | null = null;
+  public emitted: Array<{ event: string; data: any }> = [];
+
+  on(event: string, cb: (socket: any) => void) {
+    if (event === "connection") this.connectionHandler = cb;
+  }
+
+  emit(event: string, data: any) {
+    this.emitted.push({ event, data });
+  }
+
+  simulateConnection(socket: FakeSocket) {
+    if (!this.connectionHandler) throw new Error("no connection handler registered");
+    this.connectionHandler(socket as any);
+  }
+
+  getLastEmit() {
+    return this.emitted[this.emitted.length - 1];
+  }
+}
+
+class FakeSocket {
+  public id: string;
+  private handlers: Map<string, Function> = new Map();
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  on(event: string, cb: Function) {
+    this.handlers.set(event, cb);
+  }
+
+  trigger(event: string, ...args: any[]) {
+    const cb = this.handlers.get(event);
+    if (cb) cb(...args);
+  }
+}
+
+class FakeServer {
+  private namespaces: Record<string, FakeNamespace> = {};
+  of(ns: string) {
+    if (!this.namespaces[ns]) this.namespaces[ns] = new FakeNamespace();
+    return this.namespaces[ns];
+  }
+}

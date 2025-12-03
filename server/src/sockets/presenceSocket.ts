@@ -2,7 +2,6 @@ import { Server, Socket } from "socket.io";
 
 interface PresenceInfo {
   socketId: string | null;
-  lastSeen: number | null; // timestamp
 }
 
 export class PresenceSocketHandler {
@@ -19,7 +18,6 @@ export class PresenceSocketHandler {
     const data = Array.from(this.presence.entries()).map(([userId, info]) => ({
       userId,
       socketId: info.socketId,
-      lastSeen: info.lastSeen,
       isOnline: info.socketId !== null,
     }));
     this.nsp.emit("presence-state", data);
@@ -34,7 +32,6 @@ export class PresenceSocketHandler {
 
         this.presence.set(userId, {
           socketId: socket.id,
-          lastSeen: null,
         });
 
         this.broadcastState();
@@ -47,7 +44,6 @@ export class PresenceSocketHandler {
           if (info.socketId === socket.id) {
             this.presence.set(userId, {
               socketId: null,
-              lastSeen: Date.now(),
             });
           }
         }

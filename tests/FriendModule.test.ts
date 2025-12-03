@@ -442,5 +442,61 @@ describe("Game Invite Notifications (unit)", () => {
 });
 
 
+// =====================================
+// Game Invite Notifications - Integration Test
+// =====================================
+// This test verifies that a full invite flow using the real
+// NotificationService results in the database write (mockDb.run).
+
+import { NotificationService } from "../server/src/services/notificationService";
+
+describe("Game Invite Notifications (integration)", () => {
+  let svc: GameService;
+  let game: any;
+  const gameId = "g-test-1";
+  const hostPlayerId = "p-host";
+  const fromUserId = "user-from";
+  const toUserId = "user-to";
+
+  beforeEach(() => {
+    mockDb.run.mockClear();
+
+    // create a small game instance to attach to the service
+    game = GameFactory.createGame(gameId, hostPlayerId, "lobby-test", false, undefined);
+    const player = GameFactory.createPlayer(hostPlayerId, "Host", fromUserId);
+    game.addPlayer(player);
+  });
+
+  it("inviting a player goes through NotificationService and writes to DB", async () => {
+    const notificationSvc = new NotificationService();
+    svc = new GameService(notificationSvc as any);
+
+    // ensure game exists
+    (svc as any).games.set(gameId, game);
+
+    await svc.invitePlayerToGame(gameId, fromUserId, toUserId);
+
+    // NotificationService should have invoked the DB run helper
+    expect(mockDb.run).toHaveBeenCalled();
+
+    // Exactly one INSERT into notifications should have occurred
+    const notifInserts = mockDb.run.mock.calls.filter((c: any[]) => {
+      const sql = c[0] as string;
+      return typeof sql === "string" && sql.includes("INSERT INTO notifications");
+    });
+    expect(notifInserts.length).toBe(1);
+
+    // Verify the notification insert params reference the target user and payload
+    const notifParams = notifInserts[0][1] as any[];
+    // params layout: [id, userId, type, title, message, dataJson, is_read, created_at]
+    expect(notifParams[1]).toBe(toUserId);
+    expect(notifParams[2]).toBe("game_invite");
+    const dataJson = notifParams[5];
+    expect(typeof dataJson).toBe("string");
+    expect(dataJson.includes(gameId)).toBe(true);
+  });
+});
+
+
 
 

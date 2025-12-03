@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 // These tests validate user lookup, duplicate/self-friend detection,
 // and correct database writes by mocking all DB operations.
 // The goal is to isolate FriendsService logic without touching real storage.
+
 import { FriendsService } from "../server/src/services/friendService";
 
 const mockDb = {
@@ -471,24 +472,19 @@ describe("Game Invite Notifications (integration)", () => {
     const notificationSvc = new NotificationService();
     svc = new GameService(notificationSvc as any);
 
-    // ensure game exists
     (svc as any).games.set(gameId, game);
 
     await svc.invitePlayerToGame(gameId, fromUserId, toUserId);
 
-    // NotificationService should have invoked the DB run helper
     expect(mockDb.run).toHaveBeenCalled();
 
-    // Exactly one INSERT into notifications should have occurred
     const notifInserts = mockDb.run.mock.calls.filter((c: any[]) => {
       const sql = c[0] as string;
       return typeof sql === "string" && sql.includes("INSERT INTO notifications");
     });
     expect(notifInserts.length).toBe(1);
 
-    // Verify the notification insert params reference the target user and payload
     const notifParams = notifInserts[0][1] as any[];
-    // params layout: [id, userId, type, title, message, dataJson, is_read, created_at]
     expect(notifParams[1]).toBe(toUserId);
     expect(notifParams[2]).toBe("game_invite");
     const dataJson = notifParams[5];

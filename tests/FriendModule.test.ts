@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
 // =====================================
-// Unit Test - Friendship Management
+// Friendship Management - Unit Tests
 // =====================================
 // These tests validate user lookup, duplicate/self-friend detection,
 // and correct database writes by mocking all DB operations. 
@@ -27,7 +27,7 @@ vi.mock("../server/src/infrastructure/database", () => ({
 }));
 
 
-describe("FriendsService (unit) with mocked database", () => {
+describe("Friendship Management (unit)", () => {
   let svc: FriendsService;
 
   beforeEach(() => {
@@ -48,8 +48,8 @@ describe("FriendsService (unit) with mocked database", () => {
   it("addFriendByEmail resolves when email exists and target is not self", async () => {
     await expect(svc.addFriendByEmail("1", "exists@example.com")).resolves.toBeUndefined();
 
-    expect(mockDb.get).toHaveBeenCalled(); 
-    expect(mockDb.run).toHaveBeenCalledTimes(2); 
+    expect(mockDb.get).toHaveBeenCalled();
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
   });
 
   it("addFriendByEmail throws when trying to add yourself", async () => {
@@ -63,9 +63,17 @@ describe("FriendsService (unit) with mocked database", () => {
   });
 });
 
+// =====================================
+// Friendship Management - Integration Tests
+// =====================================
+// These tests verify that the FriendsController correctly coperates with
+// the FriendsService and the mocked database layer, ensuring proper
+// request handling, response formatting, and error propagation.
+// The goal is to confirm end-to-end behavior at the controller level
+// without touching real storage.
 import { FriendsController } from '../server/src/controllers/friendController';
 
-describe('Friendship Management (controller)', () => {
+describe('Friendship Management (integration)', () => {
   let controller: FriendsController;
 
   function makeRes() {
@@ -145,5 +153,3 @@ describe('Friendship Management (controller)', () => {
     expect(mockDb.run).toHaveBeenCalledTimes(2);
   });
 });
-
-

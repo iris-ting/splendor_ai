@@ -10640,3 +10640,508 @@ const Friends: React.FC = () => {
 export default Friends;
 
 直接幫我把 顯示 lastseen 的部分拿掉好了
+
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+
+// =====================================
+// Friendship Management - Unit Tests
+// =====================================
+// These tests validate user lookup, duplicate/self-friend detection,
+// and correct database writes by mocking all DB operations. 
+// The goal is to isolate FriendsService logic without touching real storage.
+import { FriendsService } from "../server/src/services/friendService";
+
+const mockDb = {
+  query: vi.fn().mockResolvedValue([{ id: "f1", friendId: "p2", username: "bob", email: "bob@example.com" }]),
+  get: vi.fn((sql: string, params: any[]) => {
+    if (params && params[0] === "exists@example.com") {
+      return { id: "2" };
+    }
+    return undefined;
+  }),
+  run: vi.fn().mockResolvedValue(undefined),
+};
+
+// mock database connection so FriendsService uses mockDb
+vi.mock("../server/src/infrastructure/database", () => ({
+  DatabaseConnection: {
+    getInstance: () => mockDb,
+  },
+}));
+
+
+describe("FriendsService (unit) with mocked database", () => {
+  let svc: FriendsService;
+
+  beforeEach(() => {
+    mockDb.query.mockClear();
+    mockDb.get.mockClear();
+    mockDb.run.mockClear();
+
+    svc = new FriendsService();
+  });
+
+  it("getFriends(userId) returns rows using db.query", async () => {
+    const rows = await svc.getFriends("some-user-id");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveProperty("username", "bob");
+    expect(mockDb.query).toHaveBeenCalled();
+  });
+
+  it("addFriendByEmail resolves when email exists and target is not self", async () => {
+    await expect(svc.addFriendByEmail("1", "exists@example.com")).resolves.toBeUndefined();
+
+    expect(mockDb.get).toHaveBeenCalled(); 
+    expect(mockDb.run).toHaveBeenCalledTimes(2); 
+  });
+
+  it("addFriendByEmail throws when trying to add yourself", async () => {
+    mockDb.get.mockImplementationOnce(() => ({ id: "same-id" }));
+    await expect(svc.addFriendByEmail("same-id", "exists@example.com")).rejects.toThrow("Cannot add yourself as friend");
+  });
+
+  it("deleteFriend(userId, friendId) triggers two delete operations", async () => {
+    await expect(svc.deleteFriend("u1", "u2")).resolves.toBeUndefined();
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+});
+
+// =====================================
+// Friendship Management - Integration Tests
+// =====================================
+import { FriendsController } from '../server/src/controllers/friendController';
+
+describe('Friendship Management (controller)', () => {
+  let controller: FriendsController;
+
+  function makeRes() {
+    let statusCode = 200;
+    let body: any = undefined;
+    const res: any = {
+      status(code: number) {
+        statusCode = code;
+        return res;
+      },
+      json(obj: any) {
+        body = obj;
+        return res;
+      },
+      send(obj: any) {
+        body = obj;
+        return res;
+      },
+      _status() {
+        return statusCode;
+      },
+      _body() {
+        return body;
+      },
+    };
+    return res;
+  }
+
+  beforeEach(() => {
+    mockDb.query.mockClear();
+    mockDb.get.mockClear();
+    mockDb.run.mockClear();
+    controller = new FriendsController();
+  });
+
+  it('gets friends via controller', async () => {
+    const req: any = { params: { userId: 'u123' } };
+    const res = makeRes();
+
+    await controller.getFriends(req, res);
+
+    expect(res._status()).toBe(200);
+    expect(Array.isArray(res._body())).toBe(true);
+    expect(res._body()[0]).toHaveProperty('username', 'bob');
+    expect(mockDb.query).toHaveBeenCalled();
+  });
+
+  it('adds friend via controller', async () => {
+    const req: any = { params: { userId: 'u1' }, body: { email: 'exists@example.com' } };
+    const res = makeRes();
+
+    await controller.addFriendByEmail(req, res);
+
+    expect(res._status()).toBe(200);
+    expect(mockDb.get).toHaveBeenCalled();
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects self-friendship via controller', async () => {
+    mockDb.get.mockImplementationOnce(() => ({ id: 'same-id' }));
+    const req: any = { params: { userId: 'same-id' }, body: { email: 'exists@example.com' } };
+    const res = makeRes();
+
+    await controller.addFriendByEmail(req, res);
+
+    expect(res._status()).toBe(400);
+    expect(res._body()).toHaveProperty('error');
+  });
+
+  it('deletes friend via controller', async () => {
+    const req: any = { params: { userId: 'u1', friendId: 'u2' } };
+    const res = makeRes();
+
+    await controller.deleteFriend(req, res);
+
+    expect(res._status()).toBe(200);
+    expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+});
+
+幫我把 Friendship Management - Integration Tests 也加上大標題 並且補充一些 英文 desciption: 主要確保 Controller, service, database 之間的正確運作 並且 controller 可以回傳正確的 response 格式
+你說：
+how can I run specific test file only
+你說：
+我要怎麼測試前後端的 socket component 交互 一定需要用到 supertest 嗎 目前我要用 super test 感覺會改動到正個 server index.ts 的架構 我擔心會影響到其他人
+你說：
+import { PresenceSocketHandler } from "../server/src/sockets/presenceSocket";
+
+class FakeNamespace {
+  private connectionHandler: ((socket: any) => void) | null = null;
+  public emitted: Array<{ event: string; data: any }> = [];
+
+  on(event: string, cb: (socket: any) => void) {
+    if (event === "connection") this.connectionHandler = cb;
+  }
+
+  emit(event: string, data: any) {
+    this.emitted.push({ event, data });
+  }
+
+  simulateConnection(socket: FakeSocket) {
+    if (!this.connectionHandler) throw new Error("no connection handler registered");
+    this.connectionHandler(socket as any);
+  }
+
+  getLastEmit() {
+    return this.emitted[this.emitted.length - 1];
+  }
+}
+
+class FakeSocket {
+  public id: string;
+  private handlers: Map<string, Function> = new Map();
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  on(event: string, cb: Function) {
+    this.handlers.set(event, cb);
+  }
+
+  trigger(event: string, ...args: any[]) {
+    const cb = this.handlers.get(event);
+    if (cb) cb(...args);
+  }
+}
+
+class FakeServer {
+  private namespaces: Record<string, FakeNamespace> = {};
+  of(ns: string) {
+    if (!this.namespaces[ns]) this.namespaces[ns] = new FakeNamespace();
+    return this.namespaces[ns];
+  }
+}
+我現在先寫出 Fake namespace 和 fake socket 是對的嗎 因為我需要讓我可以只測試 PresenceSocketHandler 
+你說：
+import { Server } from "socket.io"; 我的跟目錄還沒有安裝 socket.io 只有 server 和 client 資料夾有 請給我安裝的指令
+
+你說：
+// =====================================
+// Online Presence - Unit Tests
+// =====================================
+// These tests verify that the FriendsController correctly coperates with
+// the FriendsService and the mocked database layer, ensuring proper
+// request handling, response formatting, and error propagation.
+// The goal is to confirm end-to-end behavior at the controller level
+// without touching real storage.
+
+import { PresenceSocketHandler } from "../server/src/sockets/presenceSocket";
+
+import { createServer } from "http";
+import { Server as IOServer } from "socket.io";
+import { io as Client } from "socket.io-client";
+
+class FakeNamespace {
+  private connectionHandler: ((socket: any) => void) | null = null;
+  public emitted: Array<{ event: string; data: any }> = [];
+
+  on(event: string, cb: (socket: any) => void) {
+    if (event === "connection") this.connectionHandler = cb;
+  }
+
+  emit(event: string, data: any) {
+    this.emitted.push({ event, data });
+  }
+
+  simulateConnection(socket: FakeSocket) {
+    if (!this.connectionHandler) throw new Error("no connection handler registered");
+    this.connectionHandler(socket as any);
+  }
+
+  getLastEmit() {
+    return this.emitted[this.emitted.length - 1];
+  }
+}
+
+class FakeSocket {
+  public id: string;
+  private handlers: Map<string, Function> = new Map();
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  on(event: string, cb: Function) {
+    this.handlers.set(event, cb);
+  }
+
+  trigger(event: string, ...args: any[]) {
+    const cb = this.handlers.get(event);
+    if (cb) cb(...args);
+  }
+}
+
+class FakeServer {
+  private namespaces: Record<string, FakeNamespace> = {};
+  of(ns: string) {
+    if (!this.namespaces[ns]) this.namespaces[ns] = new FakeNamespace();
+    return this.namespaces[ns];
+  }
+}
+
+describe("Online Presence (Unit)", () => {
+  let fakeServer: FakeServer;
+  let handler: PresenceSocketHandler;
+  let ns: FakeNamespace;
+
+  beforeEach(() => {
+    fakeServer = new FakeServer();
+    handler = new PresenceSocketHandler(fakeServer as any);
+    handler.initialize();
+    ns = (fakeServer as any).of("/presence");
+  });
+
+  it('presenceSocket.ts socket.on("register", (userId: string) => {}) emits presence-state when a socket registers', () => {
+    const socket = new FakeSocket("socket-1");
+    ns.simulateConnection(socket);
+
+    // trigger register
+    socket.trigger("register", "user-123");
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+    const payload = last.data as any[];
+    expect(Array.isArray(payload)).toBe(true);
+    expect(payload).toHaveLength(1);
+
+    const entry = payload[0];
+    expect(entry).toMatchObject({
+      userId: "user-123",
+      socketId: "socket-1",
+      isOnline: true,
+    });
+  });
+
+  it('presenceSocket.ts socket.on("disconnect", () => {}) emits presence-state when socket disconnects', () => {
+    const socket = new FakeSocket("socket-2");
+    ns.simulateConnection(socket);
+
+    // user registers first
+    socket.trigger("register", "user-abc");
+    // clear previous emits to keep assertions clean
+    (ns as any).emitted = [];
+
+    // trigger disconnect
+    socket.trigger("disconnect");
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+
+    const payload = last.data as any[];
+    expect(Array.isArray(payload)).toBe(true);
+    expect(payload).toHaveLength(1);
+
+    const entry = payload[0];
+    expect(entry.userId).toBe("user-abc");
+    expect(entry.socketId).toBeNull();
+    expect(entry.isOnline).toBe(false);
+  });
+});
+
+我剛剛完成這部分的 test 
+請幫我在大標題的註解那邊 下: 這部分的 test 主要測試 PresenceSocketHandler 可以正確的 handle register 和 disconnect event 並且能夠正確維護  private presence: Map<string, PresenceInfo> = new Map();
+你說：
+// =====================================
+// Online Presence - Integration Test
+// =====================================
+
+幫我補上註解 這部分主要是加上 前端的 PresenceSocketService 和 後端的 presenceSocket.io 測試前後端 socket 的互動 
+你說：
+你第一個提到 end to end 但是我這是 integration test 吧
+你說：
+我先確認 integration test 就是兩個以上的 function 之間的互動嗎
+你說：
+export class GameService {
+  private games: Map<string, Game> = new Map();
+  private gameStartTimes: Map<string, Date> = new Map();
+  private inviteCodeToGameId: Map<string, string> = new Map();
+  private notificationService: NotificationService;
+  private spectatorMessages: Map<
+    string,
+    { sender: string; message: string; timestamp: number }[]
+  > = new Map();
+
+  constructor(notificationService?: NotificationService) {
+    this.notificationService = notificationService ?? new NotificationService();
+  }
+
+我希望 game service 可以採用 dependecy injection for notification service 這樣可以嗎 我的 code
+你說：
+import { GameService } from "../server/src/services/gameService";
+import { GameFactory } from "../server/src/domain/GameFactory";
+
+describe("Lobby Friend Invitations (unit)", () => {
+  let svc: GameService;
+  const gameId = "g-test-1";
+  const hostPlayerId = "p-host";
+  const fromUserId = "user-from";
+  const toUserId = "user-to";
+
+  // prepare a reusable game instance for tests
+  let game: any;
+  beforeEach(() => {
+    game = GameFactory.createGame(gameId, hostPlayerId, "lobby-test", false, undefined);
+    const player = GameFactory.createPlayer(hostPlayerId, "Host", fromUserId);
+    game.addPlayer(player);
+  });
+
+  it("gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) calls NotificationService.createNotification for a valid invite", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await svc.invitePlayerToGame(gameId, fromUserId, toUserId);
+
+    expect(mockNotification.createNotification).toHaveBeenCalledTimes(1);
+    const arg = mockNotification.createNotification.mock.calls[0][0];
+    expect(arg).toMatchObject({
+      userId: toUserId,
+      type: "game_invite",
+      data: { invite: true, gameId },
+    });
+  });
+
+  it("gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) rejects inviting yourself and does not call NotificationService", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await expect(svc.invitePlayerToGame(gameId, fromUserId, fromUserId)).rejects.toThrow("Cannot invite yourself");
+
+    expect(mockNotification.createNotification).not.toHaveBeenCalled();
+  });
+});
+確認一下 我的 game factory 不使用 test double 是可以的嗎
+你說：
+// =====================================
+// Lobby Friend Invitations - Unit Test
+// =====================================
+現在一樣幫我生成英文版註解 這部分的 unit test 主要測試 game service 會正確呼叫 notification service with correct argument
+並且會阻擋 邀請自己的這種錯誤 invite
+你說：
+// =====================================
+// Game Invite Notifications - Unit Test
+// =====================================
+// These tests verify that the GameService correctly invokes the
+// NotificationService with the expected arguments when sending a
+// valid game invite. They also ensure that invalid scenarios, such
+// as attempting to invite oneself, are properly rejected without
+// triggering any notification logic.
+
+import { GameService } from "../server/src/services/gameService";
+import { GameFactory } from "../server/src/domain/GameFactory";
+
+describe("Game Invite Notifications (unit)", () => {
+  let svc: GameService;
+  const gameId = "g-test-1";
+  const hostPlayerId = "p-host";
+  const fromUserId = "user-from";
+  const toUserId = "user-to";
+
+  // prepare a reusable game instance for tests
+  let game: any;
+  beforeEach(() => {
+    game = GameFactory.createGame(gameId, hostPlayerId, "lobby-test", false, undefined);
+    const player = GameFactory.createPlayer(hostPlayerId, "Host", fromUserId);
+    game.addPlayer(player);
+  });
+
+  it("gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) calls NotificationService.createNotification for a valid invite", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await svc.invitePlayerToGame(gameId, fromUserId, toUserId);
+
+    expect(mockNotification.createNotification).toHaveBeenCalledTimes(1);
+    const arg = mockNotification.createNotification.mock.calls[0][0];
+    expect(arg).toMatchObject({
+      userId: toUserId,
+      type: "game_invite",
+      data: { invite: true, gameId },
+    });
+  });
+
+  it("gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) rejects inviting yourself and does not call NotificationService", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await expect(svc.invitePlayerToGame(gameId, fromUserId, fromUserId)).rejects.toThrow("Cannot invite yourself");
+
+    expect(mockNotification.createNotification).not.toHaveBeenCalled();
+  });
+});
+
+我發現我的 test 更像是我 report 寫的 Lobby Friend Invitations: tests ensure that only valid invite requests generate the expected backend actions.
+Game Invite Notifications: verify that the notification payloads, schema, and routing logic are constructed correctly without invoking the real notification service.
+中的 game invite nofification 
+我現在想到我可以為我的 Lobby Friend Invitations 寫的 unit test 應該要是前端的 handleinvite 因為我前端那邊會有 friendlist 也會有 gameid 等變數 更適合用來判斷 only valid invite requests generate the expected backend actions.
+
+你說：
+ ✓ tests/friendModule.test.ts (17 tests) 40ms
+   ✓ Friendship Management (unit) > friendService.ts getFriends(userId) returns rows using db.query 1ms
+   ✓ Friendship Management (unit) > friendService.ts addFriendByEmail resolves when email exists and target is not self 0ms
+   ✓ Friendship Management (unit) > friendService.ts addFriendByEmail throws when trying to add yourself 0ms
+   ✓ Friendship Management (unit) > friendService.ts deleteFriend(userId, friendId) triggers two delete operations 0ms
+   ✓ Friendship Management (integration) > gets friends via controller 0ms
+   ✓ Friendship Management (integration) > adds friend via controller 0ms
+   ✓ Friendship Management (integration) > rejects self-friendship via controller 2ms
+   ✓ Friendship Management (integration) > deletes friend via controller 0ms
+   ✓ Online Presence (Unit) > presenceSocket.ts socket.on("register", (userId: string) => {}) emits presence-state when a socket registers 1ms
+   ✓ Online Presence (Unit) > presenceSocket.ts socket.on("disconnect", () => {}) emits presence-state when socket disconnects 0ms
+   ✓ Online Presence (integration) > frontend and backend socket interactions produce presence broadcasts 33ms
+   ✓ Lobby invite validation (handleInvite path) > does not call gameService.invitePlayer when no gameId is provided 0ms
+   ✓ Lobby invite validation (handleInvite path) > does not call gameService.invitePlayer when inviting yourself 0ms
+   ✓ Lobby invite validation (handleInvite path) > does not call gameService.invitePlayer when friendUserId is not in friends list 0ms
+   ✓ Lobby invite validation (handleInvite path) > calls gameService.invitePlayer when all preconditions are met 0ms
+   ✓ Game Invite Notifications (unit) > gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) calls NotificationService.createNotification for a valid invite 0ms
+   ✓ Game Invite Notifications (unit) > gameService.ts invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string) rejects inviting yourself and does not call NotificationService 0ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  22:45:44
+   Duration  2.90s (transform 116ms, setup 0ms, collect 2.69s, tests 40ms, environment 0ms, prepare 39ms)
+為什麼 testing 會突然跑這麼久

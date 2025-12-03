@@ -26,7 +26,7 @@ import { gameService } from "../services/gameService";
 import { userServiceClient } from "../services/userServiceClient";
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
 import { useAuth } from "../contexts/AuthContext";
-import { presenceSocketService, PresenceState } from "../services/PresenceSocketService";
+import { presenceSocketService, PresenceState } from "../services/presenceSocketService";
 
 export interface FriendInfoMinimal {
   friendId: string;

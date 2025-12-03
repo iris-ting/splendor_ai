@@ -14,7 +14,7 @@ import {
 import { Group, PersonRemove } from "@mui/icons-material";
 import { useAuth } from "../contexts/AuthContext";
 import { friendServiceClient, FriendInfo } from "../services/friendServiceClient";
-import { presenceSocketService, PresenceState } from "../services/PresenceSocketService";
+import { presenceSocketService, PresenceState } from "../services/presenceSocketService";
 
 const Friends: React.FC = () => {
   const { user, isAuthenticated } = useAuth();

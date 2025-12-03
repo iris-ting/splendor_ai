@@ -156,17 +156,18 @@ describe("Friendship Management (integration)", () => {
 // =====================================
 // Online Presence - Unit Tests
 // =====================================
-// These tests verify that the FriendsController correctly coperates with
-// the FriendsService and the mocked database layer, ensuring proper
-// request handling, response formatting, and error propagation.
-// The goal is to confirm end-to-end behavior at the controller level
-// without touching real storage.
+// These tests verify that the PresenceSocketHandler correctly handles
+// "register" and "disconnect" socket events, and maintains an accurate
+// in-memory presence map. The goal is to ensure that presence updates
+// are emitted properly and that the internal state
+//   private presence: Map<string, PresenceInfo>
+// is kept consistent for each user without touching real socket servers.
 
 import { PresenceSocketHandler } from "../server/src/sockets/presenceSocket";
 
 import { createServer } from "http";
 import { Server as IOServer } from "socket.io";
-import { io as Client } from "socket.io-client";
+import { PresenceSocketService } from "../client/src/services/PresenceSocketService";
 
 class FakeNamespace {
   private connectionHandler: ((socket: any) => void) | null = null;
@@ -215,3 +216,67 @@ class FakeServer {
     return this.namespaces[ns];
   }
 }
+
+describe("Online Presence (Unit)", () => {
+  let fakeServer: FakeServer;
+  let handler: PresenceSocketHandler;
+  let ns: FakeNamespace;
+
+  beforeEach(() => {
+    fakeServer = new FakeServer();
+    handler = new PresenceSocketHandler(fakeServer as any);
+    handler.initialize();
+    ns = (fakeServer as any).of("/presence");
+  });
+
+  it('presenceSocket.ts socket.on("register", (userId: string) => {}) emits presence-state when a socket registers', () => {
+    const socket = new FakeSocket("socket-1");
+    ns.simulateConnection(socket);
+
+    // trigger register
+    socket.trigger("register", "user-123");
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+    const payload = last.data as any[];
+    expect(Array.isArray(payload)).toBe(true);
+    expect(payload).toHaveLength(1);
+
+    const entry = payload[0];
+    expect(entry).toMatchObject({
+      userId: "user-123",
+      socketId: "socket-1",
+      isOnline: true,
+    });
+  });
+
+  it('presenceSocket.ts socket.on("disconnect", () => {}) emits presence-state when socket disconnects', () => {
+    const socket = new FakeSocket("socket-2");
+    ns.simulateConnection(socket);
+
+    // user registers first
+    socket.trigger("register", "user-abc");
+    // clear previous emits to keep assertions clean
+    (ns as any).emitted = [];
+
+    // trigger disconnect
+    socket.trigger("disconnect");
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+
+    const payload = last.data as any[];
+    expect(Array.isArray(payload)).toBe(true);
+    expect(payload).toHaveLength(1);
+
+    const entry = payload[0];
+    expect(entry.userId).toBe("user-abc");
+    expect(entry.socketId).toBeNull();
+    expect(entry.isOnline).toBe(false);
+  });
+});
+
+
+

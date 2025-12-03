@@ -1,6 +1,6 @@
 import { io, Socket } from "socket.io-client";
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3001";
+const SOCKET_URL = (import.meta as any).env?.VITE_SOCKET_URL || "http://localhost:3001";
 
 export interface PresenceState {
   userId: string;
@@ -8,19 +8,21 @@ export interface PresenceState {
   isOnline: boolean;
 }
 
-class PresenceSocketService {
+export class PresenceSocketService {
   private socket: Socket | null = null;
 
-  connect(userId: string) {
-    if (this.socket?.connected) return;
+  // connect returns a Promise that resolves when the socket connects.
+  connect(userId: string, url?: string): Promise<void> {
+    if (this.socket?.connected) return Promise.resolve();
 
-    console.log("Connecting presence socket as user:", userId);
+    const target = (url || SOCKET_URL) + "/presence";
+    this.socket = io(target);
 
-    this.socket = io(SOCKET_URL + "/presence");
-
-    this.socket.on("connect", () => {
-      console.log("Presence connected:", this.socket?.id);
-      this.socket?.emit("register", userId);
+    return new Promise((resolve) => {
+      this.socket?.on("connect", () => {
+        this.socket?.emit("register", userId);
+        resolve();
+      });
     });
   }
 

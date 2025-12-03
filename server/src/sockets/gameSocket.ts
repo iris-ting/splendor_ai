@@ -42,6 +42,7 @@ export class GameSocketHandler {
       socket.on('join-game', async (data) => {
         try {
           const { gameId, playerId } = data;
+          socket.data.playerId = playerId;
           console.log(`Player ${playerId} joining game ${gameId}`);
           logToFile(`Player ${playerId} joining game ${gameId}`);
           socket.join(gameId);
@@ -140,6 +141,18 @@ export class GameSocketHandler {
 
           if (!gameId || !action) {
             throw new Error('Missing gameId or action');
+          }
+
+          // Block spectators: they have no socket.data.playerId
+          if (!socket.data || !socket.data.playerId) {
+            socket.emit("error", { message: "Spectators cannot perform game actions." });
+            return;
+          }
+
+          // Block forged playerId: payload.playerId must match the real identity
+          if (socket.data.playerId !== payload.playerId) {
+            socket.emit("error", { message: "Invalid player identity." });
+            return;
           }
 
           logToFile(`Game action received: ${action} from player ${payload.playerId || 'unknown'} in game ${gameId}`);

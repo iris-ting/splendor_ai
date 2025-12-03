@@ -306,4 +306,54 @@ describe('GameService - guest mode', () => {
       )
     );
   });
+
+  it("spectator cannot perform any game-action", async () => {
+    const created = await svc.createGame({
+      playerName: "H",
+      lobbyName: "g-deny-all",
+      isPrivate: false,
+    } as any);
+    const gameId = created.game.id;
+
+    const domainGame = (svc as any).games.get(gameId);
+    domainGame.initializeDecks([], [], []);
+
+    // fake spectator: no playerId bound to socket
+    fakeSocket.playerId = undefined;
+
+    // spy all gameService methods to ensure none are called
+    const spies = {
+      takeTokens: vi.spyOn(svc, "takeTokens"),
+      purchaseCard: vi.spyOn(svc, "purchaseCard"),
+      reserveCard: vi.spyOn(svc, "reserveCard"),
+      purchaseReservedCard: vi.spyOn(svc, "purchaseReservedCard"),
+      endGame: vi.spyOn(svc, "endGame"),
+    };
+
+    // list of gameplay actions to test
+    const gameplayActions = [
+      { action: "take-tokens", payload: { playerId: "fake", tokens: { red: 1 } } },
+      { action: "purchase-card", payload: { playerId: "fake", cardId: "C1" } },
+      { action: "reserve-card", payload: { playerId: "fake", cardId: "C1" } },
+      { action: "purchase-reserved-card", payload: { playerId: "fake", cardId: "C1" } },
+      { action: "end-game", payload: { playerId: "fake" } },
+    ];
+
+    const handler = fakeSocket._events["game-action"];
+
+    // run each gameplay action as spectator
+    gameplayActions.forEach(({ action, payload }) => {
+      handler({ gameId, action, payload });
+    });
+
+    // none of the server gameplay methods should be invoked
+    Object.values(spies).forEach((spy) => {
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    // spectator should receive at least one error event
+    const errorEvents = emitMock.mock.calls.filter(c => c[0] === "error");
+    expect(errorEvents.length).toBeGreaterThan(0);
+  });
+
 });

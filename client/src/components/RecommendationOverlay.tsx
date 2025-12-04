@@ -1,3 +1,5 @@
+// Supported by Sonnet 5.4 for e2e test-ids and debugging.
+
 import React from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button, Typography, Box } from '@mui/material';
 import DevCard from './DevCard';

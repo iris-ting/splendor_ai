@@ -1,3 +1,4 @@
+// Supported by Sonnet 5.4 for debugging and documenting.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import express from 'express';
 import supertest from 'supertest';

@@ -1,3 +1,5 @@
+// Supported by Sonnet 5.4 for e2e test-ids and debugging.
+
 import React, { useState } from 'react';
 import { Button, Box } from '@mui/material';
 import LightbulbIcon from '@mui/icons-material/Lightbulb';

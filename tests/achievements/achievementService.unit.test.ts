@@ -259,4 +259,114 @@ describe('AchievementService - Unit Tests', () => {
       ).rejects.toThrow('Database error');
     });
   });
+  describe("Achievement Summary and Statistics", () => {
+    it("should calculate correct achievement summary statistics", async () => {
+      // Mock user achievements data that getUserAchievements returns
+      const mockUserAchievements = [
+        {
+          id: 1,
+          userId: "user123",
+          achievementId: "victory_1",
+          earnedAt: new Date(),
+          progressValue: 1,
+          achievement: {
+            id: "victory_1",
+            name: "First Victory",
+            description: "Win first game",
+            category: AchievementCategory.VICTORIES,
+            icon: "trophy",
+            points: 25,
+            conditionType: AchievementConditionType.GAMES_WON,
+            conditionValue: 1,
+            isHidden: false,
+            isRepeatable: false,
+            createdAt: new Date(),
+          },
+        },
+        {
+          id: 2,
+          userId: "user123",
+          achievementId: "cards_1",
+          earnedAt: new Date(),
+          progressValue: 1,
+          achievement: {
+            id: "cards_1",
+            name: "Card Collector",
+            description: "Buy 50 cards",
+            category: AchievementCategory.CARDS,
+            icon: "cards",
+            points: 15,
+            conditionType: AchievementConditionType.CARDS_PURCHASED,
+            conditionValue: 50,
+            isHidden: false,
+            isRepeatable: false,
+            createdAt: new Date(),
+          },
+        },
+      ];
+
+      // Mock getUserAchievements to return our mock data
+      const getUserAchievementsSpy = vi.spyOn(service, "getUserAchievements").mockResolvedValue(mockUserAchievements);
+
+      // Mock getUserAchievementProgress to return empty array
+      const getUserAchievementProgressSpy = vi.spyOn(service, "getUserAchievementProgress").mockResolvedValue([]);
+
+      const summary = await service.getUserAchievementSummary("user123");
+
+      expect(summary.totalAchievements).toBe(2);
+      expect(summary.totalPoints).toBe(40); // 25 + 15
+      expect(summary.recentAchievements).toHaveLength(2);
+      expect(summary.progressList).toEqual([]);
+
+      // Verify methods were called
+      expect(getUserAchievementsSpy).toHaveBeenCalledWith("user123");
+      expect(getUserAchievementProgressSpy).toHaveBeenCalledWith("user123");
+    });
+  });
+
+  describe("Achievement Condition Validation", () => {
+    it("should correctly validate different achievement condition types", async () => {
+      // Test different condition types with various scenarios
+      const conditions = [
+        { type: AchievementConditionType.GAMES_WON, value: 5, current: 3, shouldUnlock: false },
+        { type: AchievementConditionType.GAMES_WON, value: 5, current: 5, shouldUnlock: true },
+        { type: AchievementConditionType.PRESTIGE_POINTS, value: 100, current: 150, shouldUnlock: true },
+        { type: AchievementConditionType.CARDS_PURCHASED, value: 50, current: 49, shouldUnlock: false },
+      ];
+
+      for (const condition of conditions) {
+        // Reset mocks for each iteration
+        mockDb.query.mockClear();
+        mockDb.get.mockClear();
+        mockDb.run.mockClear();
+
+        // Mock achievement with specific condition
+        mockDb.query.mockReturnValue([
+          {
+            id: "test_achievement",
+            name: "Test Achievement",
+            condition_type: condition.type,
+            condition_value: condition.value,
+            points: 10,
+            category: "test",
+          },
+        ]);
+
+        // Mock no existing achievement
+        mockDb.get.mockReturnValue(null);
+
+        const notifications = await service.updateAchievementProgress("testUser", condition.type, condition.current);
+
+        const wasAwarded = notifications.length > 0;
+        expect(wasAwarded).toBe(condition.shouldUnlock);
+
+        if (condition.shouldUnlock) {
+          expect(notifications[0].achievementName).toBe("Test Achievement");
+          expect(notifications[0].points).toBe(10);
+        }
+      }
+    });
+  });  
+  
 });
+

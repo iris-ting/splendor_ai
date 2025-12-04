@@ -133,7 +133,7 @@ test.describe.serial('Achievement System - Real-time Notification Tests', () => 
         const firstNotification = notifications[0];
         const latency = firstNotification.timestamp - startTime;
         expect(latency).toBeLessThan(2000); // Should receive within 2 seconds
-        console.log(`⚡ First notification received in ${latency}ms`);
+        console.log(`First notification received in ${latency}ms`);
       }
       
       // Verify all notifications have required properties
@@ -149,7 +149,7 @@ test.describe.serial('Achievement System - Real-time Notification Tests', () => 
   });
   
   test('multiple socket connections for different users', async ({ request }) => {
-    console.log('👥 Testing multiple simultaneous users...');
+    console.log('Testing multiple simultaneous users...');
     
     // Create two users
     const user1Data = await createUserAndGame(request);
@@ -213,7 +213,7 @@ test.describe.serial('Achievement System - Frontend UI Interactive Tests', () =>
     
     // Get initial achievement count or summary
     const initialSummary = await page.locator('text=/Achievement|Total/').count();
-    console.log(`📊 Initial achievement elements count: ${initialSummary}`);
+    console.log(`Initial achievement elements count: ${initialSummary}`);
     
     // Play first game with partial progress
     console.log('Playing first game (partial progress)');
@@ -283,7 +283,7 @@ test.describe.serial('Achievement System - Frontend UI Interactive Tests', () =>
     await page.waitForLoadState('networkidle');
     const loadTime = Date.now() - startTime;
     
-    console.log(`⚡ Page loaded in ${loadTime}ms`);
+    console.log(`Page loaded in ${loadTime}ms`);
     expect(loadTime).toBeLessThan(10000);
     
     // Test page responsiveness by checking main elements
@@ -426,7 +426,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
       await page.goto(`${BASE_CLIENT}/achievements`);
       await page.waitForLoadState('networkidle');
       await expect(page.locator('text=Achievements')).toBeVisible({ timeout: 10000 });
-      console.log('✅ Achievements page loaded');
+      console.log('Achievements page loaded');
       
       // Step 3: Verify initial state (no achievements)
       const initialAchievementsResp = await request.get(`${BASE_API}/api/achievements/user/${userId}`);
@@ -434,7 +434,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
       const initialAchievements = await initialAchievementsResp.json();
       expect(Array.isArray(initialAchievements)).toBeTruthy();
       expect(initialAchievements.length).toBe(0);
-      console.log('✅ Verified user has no initial achievements');
+      console.log('Verified user has no initial achievements');
       
       // Step 4: Process winning game to trigger achievements
       const gameData = {
@@ -446,7 +446,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
         duration: 600
       };
       
-      console.log('🎮 Processing game completion...');
+      console.log('Processing game completion');
       const processResp = await request.post(`${BASE_API}/api/achievements/process`, {
         data: { userId, gameData }
       });
@@ -463,7 +463,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
       const updatedAchievementsResp = await request.get(`${BASE_API}/api/achievements/user/${userId}`);
       expect(updatedAchievementsResp.ok()).toBeTruthy();
       const updatedAchievements = await updatedAchievementsResp.json();
-      console.log(`✅ Database state: ${updatedAchievements.length} achievements earned`);
+      console.log(`Database state: ${updatedAchievements.length} achievements earned`);
       
       // Step 6: Verify UI reflects database state
       await page.reload();
@@ -471,7 +471,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
       
       // Look for achievement summary or earned achievements
       const achievementElements = await page.locator('text=/Achievement|achievement/').count();
-      console.log(`✅ UI elements count: ${achievementElements}`);
+      console.log(`UI elements count: ${achievementElements}`);
       
       // Step 7: Check achievement summary API
       const summaryResp = await request.get(`${BASE_API}/api/achievements/user/${userId}/summary`);
@@ -498,7 +498,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
     await page.goto(`${BASE_CLIENT}/achievements`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('text=Achievements')).toBeVisible({ timeout: 10000 });
-    console.log('✅ Achievements page loaded successfully');
+    console.log('Achievements page loaded successfully');
   });
 
   test('API endpoints respond correctly', async ({ request }) => {
@@ -506,7 +506,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
     expect(achievementsResp.ok()).toBeTruthy();
     const achievements = await achievementsResp.json();
     expect(Array.isArray(achievements)).toBeTruthy();
-    console.log(`✅ Found ${achievements.length} achievements in system`);
+    console.log(`Found ${achievements.length} achievements in system`);
   });
 
   test('user registration and achievement processing flow', async ({ request }) => {
@@ -517,7 +517,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
     expect(initialAchievementsResp.ok()).toBeTruthy();
     const initialAchievements = await initialAchievementsResp.json();
     expect(Array.isArray(initialAchievements)).toBeTruthy();
-    console.log(`✅ User ${userId} created with ${initialAchievements.length} initial achievements`);
+    console.log(`User ${userId} created with ${initialAchievements.length} initial achievements`);
 
     // Try to process achievement
     const gameData = {
@@ -533,7 +533,7 @@ test.describe.serial('Achievement System - Complete End-to-End Flow', () => {
 
     if (processResp.ok()) {
       const processResult = await processResp.json();
-      console.log(`✅ Achievement processing completed with ${processResult?.notifications?.length || 0} notifications`);
+      console.log(`Achievement processing completed with ${processResult?.notifications?.length || 0} notifications`);
     } else {
       console.log('Achievement processing failed:', await processResp.text());
     }

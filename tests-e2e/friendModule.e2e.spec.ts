@@ -1,3 +1,4 @@
+// Kyle: These code is written with the support from GenAI (GPT 5.1)
 import { test, expect } from "@playwright/test";
 import { io, Socket } from "socket.io-client";
 
@@ -107,17 +108,17 @@ test.describe.serial("Friend Module E2E - E2E Test for All Engaged Backend Servi
       while (Date.now() - start < timeout) {
         const list = await request.get(`${BASE}/api/notifications/user/${userId}`).then((r) => r.json());
         if (Array.isArray(list)) {
-          const found = list.find((n: any) => n.type === 'game_invite' && (n.data?.gameId === gameId || n.gameId === gameId));
+          const found = list.find((n: any) => n.type === "game_invite" && (n.data?.gameId === gameId || n.gameId === gameId));
           if (found) return found;
         }
         await new Promise((res) => setTimeout(res, interval));
       }
-      throw new Error('Timeout waiting for notification');
+      throw new Error("Timeout waiting for notification");
     }
 
     const invitePayload = await pollForNotification(userB.id);
 
-    expect(invitePayload.type).toBe('game_invite');
+    expect(invitePayload.type).toBe("game_invite");
     const foundGameId = invitePayload.gameId ?? invitePayload.data?.gameId ?? invitePayload.data?.lobbyId;
     expect(foundGameId).toBeTruthy();
     expect(foundGameId).toBe(gameId);
@@ -139,8 +140,8 @@ test.describe.serial("Friend Module E2E - E2E Test for All Engaged Backend Servi
 // ============================================================
 // Friend Module E2E: Friends delete flow
 // ============================================================
-test.describe.serial('Friend Module E2E UI - E2E Test for E2E UI Delete Flow', () => {
-  test('A sees B in friends E2E UI, deletes B, E2E UI and backend reflect removal', async ({ page, request }) => {
+test.describe.serial("Friend Module E2E UI - E2E Test for E2E UI Delete Flow", () => {
+  test("A sees B in friends E2E UI, deletes B, E2E UI and backend reflect removal", async ({ page, request }) => {
     // 1. create users A and B via API
     const userA = await request
       .post(`${BASE}/api/users/register`, {
@@ -158,28 +159,28 @@ test.describe.serial('Friend Module E2E UI - E2E Test for E2E UI Delete Flow', (
     await request.post(`${BASE}/api/friends/${userA.id}`, { data: { email: userB.email } });
 
     // 3. open the app (assumes dev server running on :3000)
-    await page.goto('http://localhost:3000/');
+    await page.goto("http://localhost:3000/");
 
     // 4. simulate login by setting localStorage before loading the app E2E UI
     await page.evaluate((u) => {
-      localStorage.setItem('splendor_user', JSON.stringify(u));
+      localStorage.setItem("splendor_user", JSON.stringify(u));
     }, userA);
     await page.reload();
 
     // 5. Click the friends button (uses test-id added to the component)
-    await page.getByTestId('friends-button').click();
+    await page.getByTestId("friends-button").click();
     await page.waitForSelector('[data-testid="friends-menu"]', { timeout: 2000 });
 
     // 6. wait for the friend's username to appear in the menu via test-id
     await page.waitForSelector(`[data-testid="friend-item-${userB.id}"]`, { timeout: 2000 });
-      
+
     // 7. find the MenuItem by test-id and click its remove button
     const friendItem = page.locator(`[data-testid="friend-item-${userB.id}"]`).first();
-    await friendItem.waitFor({ state: 'visible', timeout: 2000 });
+    await friendItem.waitFor({ state: "visible", timeout: 2000 });
     await friendItem.locator(`button[data-testid="friend-remove-${userB.id}"]`).click();
 
     // 8. friend should disappear from the E2E UI menu
-    await page.waitForSelector(`[data-testid="friend-item-${userB.id}"]`, { state: 'detached', timeout: 2000 });
+    await page.waitForSelector(`[data-testid="friend-item-${userB.id}"]`, { state: "detached", timeout: 2000 });
 
     // 9. Confirm backend no longer returns the friend for userA
     const friendsAfter = await request.get(`${BASE}/api/friends/${userA.id}`).then((r) => r.json());
@@ -191,8 +192,8 @@ test.describe.serial('Friend Module E2E UI - E2E Test for E2E UI Delete Flow', (
 // ============================================================
 // E2E UI E2E: Friends add flow
 // ============================================================
-test.describe.serial('Friend Module E2E UI (add friend)', () => {
-  test('A adds B by email through the friends E2E UI and backend reflects addition', async ({ page, request }) => {
+test.describe.serial("Friend Module E2E UI (add friend)", () => {
+  test("A adds B by email through the friends E2E UI and backend reflects addition", async ({ page, request }) => {
     // create users A and B via API
     const userA = await request
       .post(`${BASE}/api/users/register`, {
@@ -207,19 +208,19 @@ test.describe.serial('Friend Module E2E UI (add friend)', () => {
       .then((r) => r.json());
 
     // 1. open the app and simulate login as A
-    await page.goto('http://localhost:3000/');
+    await page.goto("http://localhost:3000/");
     await page.evaluate((u) => {
-      localStorage.setItem('splendor_user', JSON.stringify(u));
+      localStorage.setItem("splendor_user", JSON.stringify(u));
     }, userA);
     await page.reload();
 
     // 2. open friends menu
-    await page.getByTestId('friends-button').click();
+    await page.getByTestId("friends-button").click();
     await page.waitForSelector('[data-testid="friends-menu"]', { timeout: 2000 });
 
     // 3. fill the email input and click add
     await page.fill('[data-testid="friends-email-input"]', userB.email);
-    await page.getByTestId('friends-add-button').click();
+    await page.getByTestId("friends-add-button").click();
 
     // 4. wait for the friend to appear in the menu
     await page.waitForSelector(`[data-testid="friend-item-${userB.id}"]`, { timeout: 3000 });
@@ -234,8 +235,8 @@ test.describe.serial('Friend Module E2E UI (add friend)', () => {
 // ============================================================
 // E2E UI E2E: Presence online/offline indicator
 // ============================================================
-test.describe.serial('Friend Module E2E UI (online/offline)', () => {
-  test('friend presence shows Online when connected and Offline when disconnected', async ({ page, request }) => {
+test.describe.serial("Friend Module E2E UI (online/offline)", () => {
+  test("friend presence shows Online when connected and Offline when disconnected", async ({ page, request }) => {
     // 1. helper to normalize user response bodies to ensure we have an `id` property
     const normalizeUser = (u: any) => {
       if (!u) return null;
@@ -247,12 +248,16 @@ test.describe.serial('Friend Module E2E UI (online/offline)', () => {
     };
 
     // 2. create users A and B
-    const rawA = await request.post(`${BASE}/api/users/register`, {
-      data: { username: `E2E UI-A-pres-${Date.now()}`, email: `ui-a-pres-${Date.now()}@test.com`, password: "E2E UI-A-pw" },
-    }).then((r) => r.json());
-    const rawB = await request.post(`${BASE}/api/users/register`, {
-      data: { username: `E2E UI-B-pres-${Date.now()}`, email: `ui-b-pres-${Date.now()}@test.com`, password: "E2E UI-B-pw" },
-    }).then((r) => r.json());
+    const rawA = await request
+      .post(`${BASE}/api/users/register`, {
+        data: { username: `E2E UI-A-pres-${Date.now()}`, email: `ui-a-pres-${Date.now()}@test.com`, password: "E2E UI-A-pw" },
+      })
+      .then((r) => r.json());
+    const rawB = await request
+      .post(`${BASE}/api/users/register`, {
+        data: { username: `E2E UI-B-pres-${Date.now()}`, email: `ui-b-pres-${Date.now()}@test.com`, password: "E2E UI-B-pw" },
+      })
+      .then((r) => r.json());
 
     const userA = normalizeUser(rawA);
     const userB = normalizeUser(rawB);
@@ -265,23 +270,23 @@ test.describe.serial('Friend Module E2E UI (online/offline)', () => {
     await request.post(`${BASE}/api/friends/${userA.id}`, { data: { email: userB.email } });
 
     // 4. open app as A
-    await page.goto('http://localhost:3000/');
-    await page.evaluate((u) => localStorage.setItem('splendor_user', JSON.stringify(u)), userA);
+    await page.goto("http://localhost:3000/");
+    await page.evaluate((u) => localStorage.setItem("splendor_user", JSON.stringify(u)), userA);
     await page.reload();
 
     // 5. open friends menu
-    await page.getByTestId('friends-button').click();
+    await page.getByTestId("friends-button").click();
     await page.waitForSelector('[data-testid="friends-menu"]', { timeout: 5000 });
 
     // 6. initially should be Offline (allow extra time for menu to render)
     await page.waitForSelector(`[data-testid="friend-status-${userB.id}"]`, { timeout: 5000 });
     const initial = await page.locator(`[data-testid="friend-status-${userB.id}"]`).innerText();
-    expect(initial.toLowerCase()).toBe('offline');
+    expect(initial.toLowerCase()).toBe("offline");
 
     // 7. connect B via presence namespace
-    const sB = io(`${BASE}/presence`, { transports: ['websocket'] }) as any;
-    await new Promise<void>((res) => sB.once('connect', res));
-    sB.emit('register', userB.id);
+    const sB = io(`${BASE}/presence`, { transports: ["websocket"] }) as any;
+    await new Promise<void>((res) => sB.once("connect", res));
+    sB.emit("register", userB.id);
 
     // 8. wait for E2E UI to show Online
     await page.waitForSelector(`[data-testid="friend-status-${userB.id}"]:has-text("Online")`, { timeout: 5000 });
@@ -425,7 +430,6 @@ test.describe.serial("Friend Module E2E UI (Lobby)", () => {
   });
 });
 
-
 // ============================================================
 // E2E UI E2E: Notification invite navigation
 // ============================================================
@@ -489,6 +493,3 @@ test.describe.serial("Friend Module E2E UI (notification)", () => {
     expect(page.url()).toMatch(/\/lobby\//);
   });
 });
-
-
-

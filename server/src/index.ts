@@ -111,7 +111,7 @@ app.get('/health', (req, res) => {
 const gameSocketHandler = new GameSocketHandler(io, gameService);
 gameSocketHandler.initialize();
 
-// Kyle: Presence Socket Handler
+// Kyle: These code is written with the support from GenAI (GPT 5.1) 
 const presence = new PresenceSocketHandler(io);
 presence.initialize();
 

@@ -79,7 +79,7 @@ class GameService {
     this.gameEngine.takeTokens(currentGame, playerId, tokens);
     const response = await axios.post(`${this.baseURL}/${gameId}/actions/take-tokens`, {
       playerId,
-      tokens
+      tokens,
     });
     return response.data;
   }
@@ -90,7 +90,7 @@ class GameService {
     const response = await axios.post(`${this.baseURL}/${gameId}/actions/purchase-card`, {
       playerId,
       cardId,
-      payment
+      payment,
     });
     return response.data;
   }
@@ -100,7 +100,7 @@ class GameService {
     this.gameEngine.reserveCard(currentGame, playerId, cardId);
     const response = await axios.post(`${this.baseURL}/${gameId}/actions/reserve-card`, {
       playerId,
-      cardId
+      cardId,
     });
     return response.data;
   }
@@ -111,7 +111,7 @@ class GameService {
     const response = await axios.post(`${this.baseURL}/${gameId}/actions/purchase-reserved-card`, {
       playerId,
       cardId,
-      payment
+      payment,
     });
     return response.data;
   }
@@ -137,7 +137,7 @@ class GameService {
     await axios.post(`${this.baseURL}/${gameId}/spectator-message`, { text });
   }
 
-  // Kyle: invite player to game
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   async invitePlayer(gameId: string, fromUserId: string, toUserId: string): Promise<void> {
     await axios.post(`${this.baseURL}/${gameId}/invite`, {
       fromUserId,

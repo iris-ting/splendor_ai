@@ -135,7 +135,7 @@ export class UserController {
     }
   };
 
-  // Kyle getAllUsers (backend userController)
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   getAllUsers = async (req: Request, res: Response): Promise<void> => {
     try {
       const users = await this.userService.getAllUsers();

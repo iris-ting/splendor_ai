@@ -36,16 +36,13 @@ export class GameService {
   private gameStartTimes: Map<string, Date> = new Map();
   private inviteCodeToGameId: Map<string, string> = new Map();
   private notificationService: NotificationService;
-  private spectatorMessages: Map<
-    string,
-    { sender: string; message: string; timestamp: number }[]
-  > = new Map();
+  private spectatorMessages: Map<string, { sender: string; message: string; timestamp: number }[]> = new Map();
 
   constructor(notificationService?: NotificationService) {
     this.notificationService = notificationService ?? new NotificationService();
   }
 
-  // Kyle: Invite player to game
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   async invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string): Promise<void> {
     const game = this.games.get(gameId);
     if (!game) {
@@ -352,7 +349,7 @@ export class GameService {
   }
 
   // add the spectator message (append to the game's history)
-  setSpectatorMessage(gameId: string, message: string, sender = 'spectator') {
+  setSpectatorMessage(gameId: string, message: string, sender = "spectator") {
     const list = this.spectatorMessages.get(gameId) ?? [];
     list.push({ sender, message, timestamp: Date.now() });
     this.spectatorMessages.set(gameId, list);
@@ -365,7 +362,7 @@ export class GameService {
   // get the latest spectator message
   getSpectatorMessage(gameId: string): string {
     const list = this.spectatorMessages.get(gameId);
-    if (!list || list.length === 0) return '';
+    if (!list || list.length === 0) return "";
     return list[list.length - 1].message;
   }
 

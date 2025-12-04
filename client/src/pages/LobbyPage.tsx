@@ -82,7 +82,7 @@ const LobbyPage: React.FC = () => {
 
   
 
-  // Kyle
+  // Kyle: These code is written with the support from GenAI (GPT 5.1) 
   const [friends, setFriends] = useState<FriendInfo[]>([]);
   const [inviteSuccess, setInviteSuccess] = useState(false);
   const handleInvite = async (friendUserId: string) => {
@@ -167,7 +167,6 @@ const LobbyPage: React.FC = () => {
         const gameData = await gameService.getGame(gameId);
         setGame(gameData);
 
-        // Kyle: friends list
         if (currentPlayerId) {
           loadFriends();
         }
@@ -578,7 +577,7 @@ const LobbyPage: React.FC = () => {
               })}
             </List>
           </Paper>
-          {/* Kyle Friends */}
+          {/* Kyle: These code is written with the support from GenAI (GPT 5.1) */}
           {isAuthenticated && (
             <Fragment>
               <Typography variant="h6" gutterBottom sx={{ color: "white" }}>

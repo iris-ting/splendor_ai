@@ -304,7 +304,7 @@ export class GameController {
     }
   };
 
-  // Kyle: invite player to game
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   invitePlayerToGame = async (req: Request, res: Response): Promise<void> => {
     try {
       const { gameId } = req.params;

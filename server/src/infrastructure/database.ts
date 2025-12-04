@@ -142,7 +142,7 @@ export class DatabaseConnection {
       )
     `);
 
-    // Kyle: Friendships table
+    // Kyle: These code is written with the support from GenAI (GPT 5.1)
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS friends (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -154,7 +154,6 @@ export class DatabaseConnection {
         FOREIGN KEY (friend_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
-
   }
 
   public query(sql: string, params?: any[]): any[] {

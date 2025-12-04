@@ -1,3 +1,4 @@
+// Kyle: These code is written with the support from GenAI (GPT 5.1)
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
 // =====================================
@@ -297,7 +298,7 @@ describe("Online Presence (Unit)", () => {
     expect(entry.isOnline).toBe(false);
   });
 
-  it('presenceSocket.ts handles rapid connect/disconnect without leaving zombie state', () => {
+  it("presenceSocket.ts handles rapid connect/disconnect without leaving zombie state", () => {
     const socket = new FakeSocket("socket-fast");
     ns.simulateConnection(socket);
 
@@ -316,23 +317,23 @@ describe("Online Presence (Unit)", () => {
     expect(entry.isOnline).toBe(false);
   });
 
-  it('presenceSocket.ts safely handles malformed register payloads', () => {
+  it("presenceSocket.ts safely handles malformed register payloads", () => {
     const socket = new FakeSocket("socket-malformed");
     ns.simulateConnection(socket);
 
     expect(() => socket.trigger("register", undefined)).not.toThrow();
-    expect(() => socket.trigger("register", { foo: 'bar' })).not.toThrow();
+    expect(() => socket.trigger("register", { foo: "bar" })).not.toThrow();
 
     const last = ns.getLastEmit();
     expect(last).toBeDefined();
     expect(last.event).toBe("presence-state");
 
     const payload = last.data as any[];
-    const hasMalformed = payload.some((p) => typeof p.userId === 'undefined' || typeof p.userId === 'object');
+    const hasMalformed = payload.some((p) => typeof p.userId === "undefined" || typeof p.userId === "object");
     expect(hasMalformed).toBe(true);
   });
 
-  it('presenceSocket.ts disconnect before register does not create zombie entries', () => {
+  it("presenceSocket.ts disconnect before register does not create zombie entries", () => {
     const socket = new FakeSocket("socket-noreg");
     ns.simulateConnection(socket);
 
@@ -349,7 +350,6 @@ describe("Online Presence (Unit)", () => {
     expect(hasSocket).toBe(false);
   });
 });
-
 
 // =====================================
 // Online Presence - Integration Test
@@ -442,11 +442,12 @@ describe("Online Presence (integration)", () => {
     await new Promise<void>((res) => httpServer.close(() => res()));
 
     // restore globals
-    if (realWindow === undefined) delete (global as any).window; else (global as any).window = realWindow;
-    if (realDocument === undefined) delete (global as any).document; else (global as any).document = realDocument;
+    if (realWindow === undefined) delete (global as any).window;
+    else (global as any).window = realWindow;
+    if (realDocument === undefined) delete (global as any).document;
+    else (global as any).document = realDocument;
   }, 5000);
 });
-
 
 // =====================================
 // Lobby Invite Validation - Unit Tests
@@ -492,7 +493,6 @@ describe("Lobby invite validation (unit)", () => {
     expect(setInviteSuccess).toHaveBeenCalledWith(true);
   });
 });
-
 
 // =====================================
 // Game Invite Notifications - Unit Test
@@ -555,36 +555,32 @@ describe("Game Invite Notifications (unit)", () => {
 
     (svc as any).games.set(gameId, game);
 
-    await Promise.all([
-      svc.invitePlayerToGame(gameId, fromUserId, toUserId),
-      svc.invitePlayerToGame(gameId, fromUserId, toUserId),
-    ]);
+    await Promise.all([svc.invitePlayerToGame(gameId, fromUserId, toUserId), svc.invitePlayerToGame(gameId, fromUserId, toUserId)]);
 
     expect(mockNotification.createNotification).toHaveBeenCalledTimes(2);
   });
 
   it("joinGame throws when game has already started", async () => {
     const svc2 = new GameService();
-    const create = await svc2.createGame({ playerName: 'host', lobbyName: 'start-test', isPrivate: false });
+    const create = await svc2.createGame({ playerName: "host", lobbyName: "start-test", isPrivate: false });
     const gid = create.game.id;
-    await svc2.joinGame(gid, { playerName: 'p2', userId: 'u2' });
+    await svc2.joinGame(gid, { playerName: "p2", userId: "u2" });
     await svc2.startGame(gid);
-    await expect(svc2.joinGame(gid, { playerName: 'late', userId: 'late-u' })).rejects.toThrow();
+    await expect(svc2.joinGame(gid, { playerName: "late", userId: "late-u" })).rejects.toThrow();
   });
 
   it("joining same user twice currently allows duplicate players (documenting current behavior)", async () => {
     const svc3 = new GameService();
-    const create = await svc3.createGame({ playerName: 'host', lobbyName: 'dup-test', isPrivate: false });
+    const create = await svc3.createGame({ playerName: "host", lobbyName: "dup-test", isPrivate: false });
     const gid = create.game.id;
 
-    const first = await svc3.joinGame(gid, { playerName: 'guest', userId: 'dup-user' });
-    const second = await svc3.joinGame(gid, { playerName: 'guest-2', userId: 'dup-user' });
+    const first = await svc3.joinGame(gid, { playerName: "guest", userId: "dup-user" });
+    const second = await svc3.joinGame(gid, { playerName: "guest-2", userId: "dup-user" });
     const gameState = await svc3.getGame(gid);
-    const matches = gameState.players.filter((p: any) => p.userId === 'dup-user');
+    const matches = gameState.players.filter((p: any) => p.userId === "dup-user");
     expect(matches.length).toBeGreaterThanOrEqual(1);
   });
 });
-
 
 // =====================================
 // Game Invite Notifications - Integration Test
@@ -635,7 +631,3 @@ describe("Game Invite Notifications (integration)", () => {
     expect(dataJson.includes(gameId)).toBe(true);
   });
 });
-
-
-
-

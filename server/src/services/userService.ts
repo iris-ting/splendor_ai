@@ -14,48 +14,42 @@ export class UserService {
   async registerUser(username: string, email: string, password: string): Promise<User> {
     // Validation
     if (!username || username.length < 3) {
-      throw new Error('Username must be at least 3 characters');
+      throw new Error("Username must be at least 3 characters");
     }
-    if (!email || !email.includes('@')) {
-      throw new Error('Invalid email address');
+    if (!email || !email.includes("@")) {
+      throw new Error("Invalid email address");
     }
     if (!password || password.length < 6) {
-      throw new Error('Password must be at least 6 characters');
+      throw new Error("Password must be at least 6 characters");
     }
 
     // Check if user already exists
-    const existingUser = this.db.get(
-      'SELECT id FROM users WHERE email = ? OR username = ?',
-      [email, username]
-    );
-    
+    const existingUser = this.db.get("SELECT id FROM users WHERE email = ? OR username = ?", [email, username]);
+
     if (existingUser) {
-      throw new Error('User with this email or username already exists');
+      throw new Error("User with this email or username already exists");
     }
 
     const passwordHash = await HashingService.hashPassword(password);
-    
+
     const userId = uuidv4();
     const now = Date.now();
 
     this.db.transaction(() => {
       // Create user
-      this.db.run(
-        'INSERT INTO users (id, username, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
-        [userId, username, email, passwordHash, now]
-      );
+      this.db.run("INSERT INTO users (id, username, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)", [
+        userId,
+        username,
+        email,
+        passwordHash,
+        now,
+      ]);
 
       // Create user stats
-      this.db.run(
-        'INSERT INTO user_stats (user_id, created_at, updated_at) VALUES (?, ?, ?)',
-        [userId, now, now]
-      );
+      this.db.run("INSERT INTO user_stats (user_id, created_at, updated_at) VALUES (?, ?, ?)", [userId, now, now]);
 
       // Create notification preferences
-      this.db.run(
-        'INSERT INTO notification_preferences (user_id) VALUES (?)',
-        [userId]
-      );
+      this.db.run("INSERT INTO notification_preferences (user_id) VALUES (?)", [userId]);
     });
 
     await EmailProvider.sendWelcomeEmail(email, username);
@@ -71,24 +65,21 @@ export class UserService {
   }
 
   async loginUser(email: string, password: string): Promise<User> {
-    const userRow = this.db.get(
-      'SELECT id, username, email, password_hash, created_at, last_login FROM users WHERE email = ?',
-      [email]
-    );
+    const userRow = this.db.get("SELECT id, username, email, password_hash, created_at, last_login FROM users WHERE email = ?", [email]);
 
     if (!userRow) {
-      throw new Error('Invalid email or password');
+      throw new Error("Invalid email or password");
     }
 
     const isValidPassword = await HashingService.comparePassword(password, userRow.password_hash);
-    
+
     if (!isValidPassword) {
-      throw new Error('Invalid email or password');
+      throw new Error("Invalid email or password");
     }
 
     // Update last login
     const now = Date.now();
-    this.db.run('UPDATE users SET last_login = ? WHERE id = ?', [now, userRow.id]);
+    this.db.run("UPDATE users SET last_login = ? WHERE id = ?", [now, userRow.id]);
 
     const user: User = {
       id: userRow.id,
@@ -102,10 +93,7 @@ export class UserService {
   }
 
   async getUserById(userId: string): Promise<User | null> {
-    const userRow = this.db.get(
-      'SELECT id, username, email, created_at, last_login FROM users WHERE id = ?',
-      [userId]
-    );
+    const userRow = this.db.get("SELECT id, username, email, created_at, last_login FROM users WHERE id = ?", [userId]);
 
     if (!userRow) {
       return null;
@@ -121,10 +109,7 @@ export class UserService {
   }
 
   async getUserStats(userId: string): Promise<UserStats | null> {
-    const statsRow = this.db.get(
-      'SELECT * FROM user_stats WHERE user_id = ?',
-      [userId]
-    );
+    const statsRow = this.db.get("SELECT * FROM user_stats WHERE user_id = ?", [userId]);
 
     if (!statsRow) {
       return null;
@@ -151,7 +136,7 @@ export class UserService {
 
     const currentStats = await this.getUserStats(userId);
     if (!currentStats) {
-      throw new Error('User stats not found');
+      throw new Error("User stats not found");
     }
 
     // Calculate new stats
@@ -160,7 +145,7 @@ export class UserService {
     const newTotalPrestige = currentStats.total_prestige_points + update.totalPrestigePoints;
     const newTotalCards = currentStats.total_cards_purchased + update.totalCardsPurchased;
     const newTotalNobles = currentStats.total_nobles_acquired + update.totalNoblesAcquired;
-    
+
     // Update fastest win time if applicable
     let newFastestWin = currentStats.fastest_win_time;
     if (update.fastestWinTime && (!newFastestWin || update.fastestWinTime < newFastestWin)) {
@@ -188,18 +173,7 @@ export class UserService {
         favorite_gem_type = ?,
         updated_at = ?
       WHERE user_id = ?`,
-      [
-        newGamesPlayed,
-        newGamesWon,
-        newTotalPrestige,
-        newTotalCards,
-        newTotalNobles,
-        newFastestWin,
-        newHighestScore,
-        favoriteGem,
-        now,
-        userId,
-      ]
+      [newGamesPlayed, newGamesWon, newTotalPrestige, newTotalCards, newTotalNobles, newFastestWin, newHighestScore, favoriteGem, now, userId]
     );
 
     return {
@@ -271,10 +245,7 @@ export class UserService {
   }
 
   async searchUsers(query: string, limit: number = 10): Promise<User[]> {
-    const rows = this.db.query(
-      'SELECT id, username, email, created_at, last_login FROM users WHERE username LIKE ? LIMIT ?',
-      [`%${query}%`, limit]
-    );
+    const rows = this.db.query("SELECT id, username, email, created_at, last_login FROM users WHERE username LIKE ? LIMIT ?", [`%${query}%`, limit]);
 
     return rows.map((row: any) => ({
       id: row.id,
@@ -285,11 +256,9 @@ export class UserService {
     }));
   }
 
-  // Kyle getAllUsers (backend UserService)
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   async getAllUsers(): Promise<User[]> {
-    const rows = this.db.query(
-      'SELECT id, username, email, created_at, last_login FROM users'
-    );
+    const rows = this.db.query("SELECT id, username, email, created_at, last_login FROM users");
 
     return rows.map((row: any) => ({
       id: row.id,

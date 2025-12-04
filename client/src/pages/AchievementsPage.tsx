@@ -1,3 +1,4 @@
+// used Claude 4 for generating the code of this file
 import React, { useState, useEffect } from 'react';
 import {
   Box,

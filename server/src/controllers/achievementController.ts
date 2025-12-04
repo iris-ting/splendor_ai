@@ -1,3 +1,4 @@
+// used Claude 4 for generating the code of this file
 import { Request, Response } from 'express';
 import { AchievementService } from '../services/achievementService';
 
@@ -66,6 +67,23 @@ export class AchievementController {
     } catch (error) {
       console.error('Error fetching user achievement summary:', error);
       res.status(500).json({ error: 'Failed to fetch user achievement summary' });
+    }
+  };
+
+  // Process game achievements
+  processGameAchievements = async (req: Request, res: Response) => {
+    try {
+      const { userId, gameData } = req.body;
+      
+      if (!userId || !gameData) {
+        return res.status(400).json({ error: 'User ID and game data are required' });
+      }
+
+      const notifications = await this.achievementService.processGameAchievements(userId, gameData);
+      res.json({ notifications });
+    } catch (error) {
+      console.error('Error processing game achievements:', error);
+      res.status(500).json({ error: 'Failed to process achievements' });
     }
   };
 }

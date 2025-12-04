@@ -198,7 +198,7 @@ router.post('/recommendation', async (req, res) => {
     try {
       const direct = JSON.parse(text);
       if (direct && typeof direct === 'object' && 'cardId' in direct) {
-        let rationale = shortenRationale(String((direct as any).rationale || ''));
+        const rationale = shortenRationale(String((direct as any).rationale || ''));
         let cardId = (direct as any).cardId;
 
         // legality guard using legalCardIds
@@ -230,7 +230,7 @@ router.post('/recommendation', async (req, res) => {
           const inner = JSON.parse(outer.response);
           if (inner && typeof inner === 'object' && 'cardId' in inner) {
             let cardId = (inner as any).cardId;
-            let rationale = shortenRationale(String((inner as any).rationale || ''));
+            const rationale = shortenRationale(String((inner as any).rationale || ''));
 
             // keep legality guard
             if (legalCardIds.length > 0 && !legalCardIds.includes(cardId)) {
@@ -277,7 +277,7 @@ router.post('/recommendation', async (req, res) => {
     }
 
     if (rec && rec.cardId) {
-      let rationale = shortenRationale(String(rec.rationale || ''));
+      const rationale = shortenRationale(String(rec.rationale || ''));
       let cardId = rec.cardId;
 
       // *** NEW: legality guard using legalCardIds
@@ -302,7 +302,7 @@ router.post('/recommendation', async (req, res) => {
     }
 
     if (rec && rec.cardId) {
-      let rationale = shortenRationale(String(rec.rationale || ''));
+      const rationale = shortenRationale(String(rec.rationale || ''));
       let cardId = rec.cardId;
 
       // *** NEW: legality guard using legalCardIds
@@ -324,16 +324,17 @@ router.post('/recommendation', async (req, res) => {
 
     // if the line looks like JSON, do not treat it as "cardId: rationale".
     if (line.startsWith('{')) {
-      return res.status(502).json({
-        error: 'AI did not return a parsable recommendation',
-        raw: text,
+      console.warn('[AI] Malformed response from AI');
+      return res.json({
+        aiUnavailable: true,
+        message: 'AI returned an invalid response. Please try again.',
       });
     }
 
     const parts = line.split(':');
     if (parts.length >= 2) {
       let cardId = parts[0].trim().replace(/^"+|"+$/g, '');
-      let rationale = shortenRationale(parts.slice(1).join(':').trim());
+      const rationale = shortenRationale(parts.slice(1).join(':').trim());
 
       // legality guard using legalCardIds
       if (legalCardIds.length > 0 && !legalCardIds.includes(cardId)) {
@@ -347,16 +348,19 @@ router.post('/recommendation', async (req, res) => {
       return res.json({ cardId, rationale });
     }
 
-    // Nothing worked: return a clear error.
-    return res.status(502).json({
-      error: 'AI did not return a parsable recommendation',
-      raw: text,
+    // Nothing worked: AI is not providing useful response
+    console.warn('[AI] Could not parse recommendation from AI');
+    return res.json({
+      aiUnavailable: true,
+      message: 'AI returned an invalid response. Please try again.',
     });
   } catch (err: any) {
     console.error('[AI] /recommendation error:', err);
-    return res
-      .status(502)
-      .json({ error: 'Ollama request failed', details: err?.message });
+    // AI service is unavailable - inform the frontend
+    return res.json({
+      aiUnavailable: true,
+      message: 'AI is sleeping now. Please try again later.',
+    });
   }
 });
 

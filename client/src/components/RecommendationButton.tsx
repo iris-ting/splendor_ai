@@ -48,6 +48,15 @@ const RecommendationButton: React.FC<RecommendationButtonProps> = ({ game, curre
 
       const json = await resp.json();
 
+      // Check if AI is unavailable
+      if (json?.aiUnavailable) {
+        setRecommendation({ 
+          aiUnavailable: true, 
+          message: json.message || 'AI is currently unavailable'
+        });
+        return;
+      }
+
       // Expecting { cardId, rationale }
       const cardId: string | undefined = json?.cardId;
       const rationale: string = json?.rationale || '';
@@ -97,6 +106,8 @@ const RecommendationButton: React.FC<RecommendationButtonProps> = ({ game, curre
           }}
           size="small"
           disabled={loading}
+          data-testid="ai-recommend-button"
+          aria-label="Get AI recommendation"
         >
           Recommend
         </Button>

@@ -38,4 +38,22 @@ export class FriendsController {
       res.status(400).json({ error: (err as Error).message });
     }
   };
+
+  // DELETE /api/friends/:userId/:friendId
+  deleteFriend = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { userId, friendId } = req.params;
+
+      if (!userId || !friendId) {
+        res.status(400).json({ error: "userId and friendId are required" });
+        return;
+      }
+
+      await this.service.deleteFriend(userId, friendId);
+      res.status(200).json({ success: true });
+    } catch (err) {
+      console.error("Error deleting friend:", err);
+      res.status(500).json({ error: "Failed to delete friend" });
+    }
+  };
 }

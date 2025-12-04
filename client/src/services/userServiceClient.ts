@@ -63,7 +63,7 @@ class UserServiceClient {
     }
   }
 
-  // Kyle: getAllUsers (frontend userServiceClient)
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   async getAllUsers(): Promise<User[]> {
     const response = await axios.get(`${this.baseURL}`);
     return response.data;

@@ -11,15 +11,19 @@ import gameRoutes from './routes/gameRoutes';
 import userRoutes from './routes/userRoutes';
 import lobbyRoutes from './routes/lobbyRoutes';
 import notificationRoutes from './routes/notificationRoutes';
+import achievementRoutes from './routes/achievementRoutes';
 import aiRoutes from './routes/aiRoutes';
 import { GameSocketHandler } from './sockets/gameSocket';
 import { GameService } from './services/gameService';
+import { AchievementService } from './services/achievementService';
 import friendsRoutes from './routes/friendRoutes';
+import { PresenceSocketHandler } from './sockets/presenceSocket';
 
 dotenv.config();
 
 // Create a shared GameService instance
 const gameService = new GameService();
+const achievementService = new AchievementService();
 
 // Enhanced logging utility
 const log = {
@@ -95,6 +99,7 @@ app.use('/api/games', gameRoutes(gameService));
 app.use('/api/users', userRoutes());
 app.use('/api/lobbies', lobbyRoutes());
 app.use('/api/notifications', notificationRoutes());
+app.use('/api/achievements', achievementRoutes(achievementService));
 app.use("/api/friends", friendsRoutes());
 // AI proxy route: forwards requests from frontend to local Ollama instance
 app.use('/api/ai', aiRoutes);
@@ -113,6 +118,11 @@ app.get('/health', (req, res) => {
 // Socket.IO handling
 const gameSocketHandler = new GameSocketHandler(io, gameService);
 gameSocketHandler.initialize();
+
+// Kyle: These code is written with the support from GenAI (GPT 5.1) 
+const presence = new PresenceSocketHandler(io);
+presence.initialize();
+
 
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {

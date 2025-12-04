@@ -5,7 +5,7 @@ import { EmailProvider } from '../infrastructure/emailProvider';
 export interface Notification {
   id: string;
   userId: string;
-  type: 'game_invite' | 'turn_reminder' | 'game_started' | 'game_ended' | 'general';
+  type: 'game_invite' | 'turn_reminder' | 'game_started' | 'game_ended' | 'achievement_earned' | 'general';
   title: string;
   message: string;
   data?: any;

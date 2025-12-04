@@ -279,8 +279,9 @@ export class GameController {
   getSpectatorMessage = async (req: Request, res: Response) => {
     try {
       const { gameId } = req.params;
-      const msg = this.gameService.getSpectatorMessage(gameId);
-      res.json({ message: msg });
+      // return full history for the game
+      const msgs = this.gameService.getSpectatorMessages(gameId);
+      res.json({ messages: msgs });
     } catch (error) {
       res.status(500).json({ error: "Failed to get spectator message" });
     }
@@ -303,7 +304,7 @@ export class GameController {
     }
   };
 
-  // Kyle: invite player to game
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   invitePlayerToGame = async (req: Request, res: Response): Promise<void> => {
     try {
       const { gameId } = req.params;

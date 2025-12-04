@@ -13,6 +13,8 @@ import { configDefaults } from 'vitest/config';
 import { CARD_DATA } from '../data/cards';
 import { NOBLE_DATA } from '../data/nobles';
 import { NotificationService } from './notificationService';
+import { AchievementService } from './achievementService';
+import { UserService } from './userService';
 
 export interface GameJoinResponse {
   game: GameStateDTO;
@@ -36,17 +38,29 @@ export class GameService {
   private gameStartTimes: Map<string, Date> = new Map();
   private inviteCodeToGameId: Map<string, string> = new Map();
   private notificationService: NotificationService;
-  private spectatorMessages: Map<string, string> = new Map();
+  private achievementService: AchievementService;
+  private userService: UserService;
+  private spectatorMessages: Map<
+    string,
+    { sender: string; message: string; timestamp: number }[]
+  > = new Map();
 
-  constructor() {
-    this.notificationService = new NotificationService();
+  constructor(notificationService?: NotificationService) {
+    this.notificationService = notificationService ?? new NotificationService();
+    this.achievementService = new AchievementService();
+    this.userService = new UserService();
   }
 
-  // Kyle: Invite player to game
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
   async invitePlayerToGame(gameId: string, fromUserId: string, toUserId: string): Promise<void> {
     const game = this.games.get(gameId);
     if (!game) {
       throw new Error("Game not found");
+    }
+
+    // Prevent inviting yourself
+    if (fromUserId === toUserId) {
+      throw new Error("Cannot invite yourself");
     }
 
     const players = game.getPlayers();
@@ -274,6 +288,9 @@ export class GameService {
     // Update statistics even for terminated games
     await this.handleGameCompletion(game);
 
+    // delete the spectator messages when game ends
+    this.spectatorMessages.delete(gameId);
+
     return DomainToDTOMapper.mapGame(game);
   }
 
@@ -286,16 +303,52 @@ export class GameService {
       // Convert to DTO for stats service (which still uses old types)
       const gameDTO = DomainToDTOMapper.mapGame(game);
 
-      // Notify all players about game ending
+      // Update user stats and process achievements
       const winner = game.getWinner();
       const players = game.getPlayers();
+      
       for (const player of players) {
         if (player.userId) {
           const won = winner?.id === player.id;
+          
           try {
+            // Send game ended notification
             await this.notificationService.notifyGameEnded(player.userId, game.id, won);
+
+            // Update user statistics
+            const gameStatsUpdate = {
+              gamesPlayed: 1,
+              gamesWon: won ? 1 : 0,
+              totalPrestigePoints: player.getPrestige(),
+              totalCardsPurchased: player.getPurchasedCards().length,
+              totalNoblesAcquired: player.getNobles().length,
+              fastestWinTime: won ? durationSeconds : undefined,
+              highestPrestigeScore: player.getPrestige(),
+              favoriteGemType: undefined // Could be calculated based on cards purchased
+            };
+
+            await this.userService.updateUserStats(player.userId, gameStatsUpdate);
+
+            // Process achievements
+            const achievementNotifications = await this.achievementService.processGameAchievements(
+              player.userId,
+              {
+                won,
+                prestige: player.getPrestige(),
+                cardsPurchased: player.getPurchasedCards().length,
+                noblesAcquired: player.getNobles().length,
+                noblesInGame: player.getNobles().length, // nobles acquired in this single game
+                duration: won ? durationSeconds : undefined
+              }
+            );
+
+            // Send achievement notifications
+            for (const achievementNotification of achievementNotifications) {
+              console.log(`Player ${player.userId} earned achievement: ${achievementNotification.achievementName}`);
+            }
+
           } catch (error) {
-            console.error(`Failed to send game ended notification to user ${player.userId}:`, error);
+            console.error(`Failed to process game completion for user ${player.userId}:`, error);
           }
         }
       }
@@ -340,14 +393,22 @@ export class GameService {
     return game;
   }
 
-  // Store spectator message (temporary, wiped when game ends)
-  setSpectatorMessage(gameId: string, text: string) {
-    this.spectatorMessages.set(gameId, text);
+  // add the spectator message (append to the game's history)
+  setSpectatorMessage(gameId: string, message: string, sender = "spectator") {
+    const list = this.spectatorMessages.get(gameId) ?? [];
+    list.push({ sender, message, timestamp: Date.now() });
+    this.spectatorMessages.set(gameId, list);
   }
 
-  // Retrieve spectator message
+  getSpectatorMessages(gameId: string) {
+    return this.spectatorMessages.get(gameId) ?? [];
+  }
+
+  // get the latest spectator message
   getSpectatorMessage(gameId: string): string {
-    return this.spectatorMessages.get(gameId) || "";
+    const list = this.spectatorMessages.get(gameId);
+    if (!list || list.length === 0) return "";
+    return list[list.length - 1].message;
   }
 
   /**

@@ -13,6 +13,8 @@ import { configDefaults } from 'vitest/config';
 import { CARD_DATA } from '../data/cards';
 import { NOBLE_DATA } from '../data/nobles';
 import { NotificationService } from './notificationService';
+import { AchievementService } from './achievementService';
+import { UserService } from './userService';
 
 export interface GameJoinResponse {
   game: GameStateDTO;
@@ -36,10 +38,17 @@ export class GameService {
   private gameStartTimes: Map<string, Date> = new Map();
   private inviteCodeToGameId: Map<string, string> = new Map();
   private notificationService: NotificationService;
-  private spectatorMessages: Map<string, { sender: string; message: string; timestamp: number }[]> = new Map();
+  private achievementService: AchievementService;
+  private userService: UserService;
+  private spectatorMessages: Map<
+    string,
+    { sender: string; message: string; timestamp: number }[]
+  > = new Map();
 
   constructor(notificationService?: NotificationService) {
     this.notificationService = notificationService ?? new NotificationService();
+    this.achievementService = new AchievementService();
+    this.userService = new UserService();
   }
 
   // Kyle: These code is written with the support from GenAI (GPT 5.1)
@@ -294,16 +303,52 @@ export class GameService {
       // Convert to DTO for stats service (which still uses old types)
       const gameDTO = DomainToDTOMapper.mapGame(game);
 
-      // Notify all players about game ending
+      // Update user stats and process achievements
       const winner = game.getWinner();
       const players = game.getPlayers();
+      
       for (const player of players) {
         if (player.userId) {
           const won = winner?.id === player.id;
+          
           try {
+            // Send game ended notification
             await this.notificationService.notifyGameEnded(player.userId, game.id, won);
+
+            // Update user statistics
+            const gameStatsUpdate = {
+              gamesPlayed: 1,
+              gamesWon: won ? 1 : 0,
+              totalPrestigePoints: player.getPrestige(),
+              totalCardsPurchased: player.getPurchasedCards().length,
+              totalNoblesAcquired: player.getNobles().length,
+              fastestWinTime: won ? durationSeconds : undefined,
+              highestPrestigeScore: player.getPrestige(),
+              favoriteGemType: undefined // Could be calculated based on cards purchased
+            };
+
+            await this.userService.updateUserStats(player.userId, gameStatsUpdate);
+
+            // Process achievements
+            const achievementNotifications = await this.achievementService.processGameAchievements(
+              player.userId,
+              {
+                won,
+                prestige: player.getPrestige(),
+                cardsPurchased: player.getPurchasedCards().length,
+                noblesAcquired: player.getNobles().length,
+                noblesInGame: player.getNobles().length, // nobles acquired in this single game
+                duration: won ? durationSeconds : undefined
+              }
+            );
+
+            // Send achievement notifications
+            for (const achievementNotification of achievementNotifications) {
+              console.log(`Player ${player.userId} earned achievement: ${achievementNotification.achievementName}`);
+            }
+
           } catch (error) {
-            console.error(`Failed to send game ended notification to user ${player.userId}:`, error);
+            console.error(`Failed to process game completion for user ${player.userId}:`, error);
           }
         }
       }

@@ -8,6 +8,7 @@ export default defineConfig({
       '**/*.e2e.spec.ts',
     ],
 
+  
     include: [
       'test/**',
       'tests/**',

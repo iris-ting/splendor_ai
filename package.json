@@ -11,7 +11,9 @@
     "coverage": "vitest run --coverage",
     "install:all": "npm install && cd server && npm install && cd ../client && npm install",
     "kill": "kill-port 3000 3001 3002",
-    "mutate": "stryker run"
+    "mutate": "stryker run",
+    "test:llm:unit": "vitest run --config vitest.ai.config.ts tests-ai/aiRoutes.test.ts",
+    "test:llm:e2e": "playwright test --config=playwright.ai.config.ts tests-ai-e2e/ai-recommendation.e2e.spec.ts"
   },
   "keywords": [
     "board-game",

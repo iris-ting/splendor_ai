@@ -139,18 +139,18 @@ test.describe.serial("Friend Module E2E - E2E Test for All Engaged Backend Servi
 // ============================================================
 // Friend Module E2E: Friends delete flow
 // ============================================================
-test.describe.serial('Friend Module E2E - E2E Test for UI Delete Flow', () => {
-  test('A sees B in friends UI, deletes B, UI and backend reflect removal', async ({ page, request }) => {
+test.describe.serial('Friend Module E2E UI - E2E Test for E2E UI Delete Flow', () => {
+  test('A sees B in friends E2E UI, deletes B, E2E UI and backend reflect removal', async ({ page, request }) => {
     // 1. create users A and B via API
     const userA = await request
       .post(`${BASE}/api/users/register`, {
-        data: { username: `UI-A-${Date.now()}`, email: `ui-a-${Date.now()}@test.com`, password: "UI-A-pw" },
+        data: { username: `E2E UI-A-${Date.now()}`, email: `ui-a-${Date.now()}@test.com`, password: "E2E UI-A-pw" },
       })
       .then((r) => r.json());
 
     const userB = await request
       .post(`${BASE}/api/users/register`, {
-        data: { username: `UI-B-${Date.now()}`, email: `ui-b-${Date.now()}@test.com`, password: "UI-B-pw" },
+        data: { username: `E2E UI-B-${Date.now()}`, email: `ui-b-${Date.now()}@test.com`, password: "E2E UI-B-pw" },
       })
       .then((r) => r.json());
 
@@ -160,7 +160,7 @@ test.describe.serial('Friend Module E2E - E2E Test for UI Delete Flow', () => {
     // 3. open the app (assumes dev server running on :3000)
     await page.goto('http://localhost:3000/');
 
-    // 4. simulate login by setting localStorage before loading the app UI
+    // 4. simulate login by setting localStorage before loading the app E2E UI
     await page.evaluate((u) => {
       localStorage.setItem('splendor_user', JSON.stringify(u));
     }, userA);
@@ -178,7 +178,7 @@ test.describe.serial('Friend Module E2E - E2E Test for UI Delete Flow', () => {
     await friendItem.waitFor({ state: 'visible', timeout: 2000 });
     await friendItem.locator(`button[data-testid="friend-remove-${userB.id}"]`).click();
 
-    // 8. friend should disappear from the UI menu
+    // 8. friend should disappear from the E2E UI menu
     await page.waitForSelector(`[data-testid="friend-item-${userB.id}"]`, { state: 'detached', timeout: 2000 });
 
     // 9. Confirm backend no longer returns the friend for userA
@@ -189,20 +189,20 @@ test.describe.serial('Friend Module E2E - E2E Test for UI Delete Flow', () => {
 });
 
 // ============================================================
-// UI E2E: Friends add flow
+// E2E UI E2E: Friends add flow
 // ============================================================
-test.describe.serial('Friend Module UI (add friend)', () => {
-  test('A adds B by email through the friends UI and backend reflects addition', async ({ page, request }) => {
+test.describe.serial('Friend Module E2E UI (add friend)', () => {
+  test('A adds B by email through the friends E2E UI and backend reflects addition', async ({ page, request }) => {
     // create users A and B via API
     const userA = await request
       .post(`${BASE}/api/users/register`, {
-        data: { username: `UI-A-add-${Date.now()}`, email: `ui-a-add-${Date.now()}@test.com`, password: "UI-A-pw" },
+        data: { username: `E2E UI-A-add-${Date.now()}`, email: `ui-a-add-${Date.now()}@test.com`, password: "E2E UI-A-pw" },
       })
       .then((r) => r.json());
 
     const userB = await request
       .post(`${BASE}/api/users/register`, {
-        data: { username: `UI-B-add-${Date.now()}`, email: `ui-b-add-${Date.now()}@test.com`, password: "UI-B-pw" },
+        data: { username: `E2E UI-B-add-${Date.now()}`, email: `ui-b-add-${Date.now()}@test.com`, password: "E2E UI-B-pw" },
       })
       .then((r) => r.json());
 
@@ -232,9 +232,9 @@ test.describe.serial('Friend Module UI (add friend)', () => {
 });
 
 // ============================================================
-// UI E2E: Presence online/offline indicator
+// E2E UI E2E: Presence online/offline indicator
 // ============================================================
-test.describe.serial('Friend Presence UI (online/offline)', () => {
+test.describe.serial('Friend Module E2E UI (online/offline)', () => {
   test('friend presence shows Online when connected and Offline when disconnected', async ({ page, request }) => {
     // 1. helper to normalize user response bodies to ensure we have an `id` property
     const normalizeUser = (u: any) => {
@@ -248,10 +248,10 @@ test.describe.serial('Friend Presence UI (online/offline)', () => {
 
     // 2. create users A and B
     const rawA = await request.post(`${BASE}/api/users/register`, {
-      data: { username: `UI-A-pres-${Date.now()}`, email: `ui-a-pres-${Date.now()}@test.com`, password: "UI-A-pw" },
+      data: { username: `E2E UI-A-pres-${Date.now()}`, email: `ui-a-pres-${Date.now()}@test.com`, password: "E2E UI-A-pw" },
     }).then((r) => r.json());
     const rawB = await request.post(`${BASE}/api/users/register`, {
-      data: { username: `UI-B-pres-${Date.now()}`, email: `ui-b-pres-${Date.now()}@test.com`, password: "UI-B-pw" },
+      data: { username: `E2E UI-B-pres-${Date.now()}`, email: `ui-b-pres-${Date.now()}@test.com`, password: "E2E UI-B-pw" },
     }).then((r) => r.json());
 
     const userA = normalizeUser(rawA);
@@ -283,13 +283,13 @@ test.describe.serial('Friend Presence UI (online/offline)', () => {
     await new Promise<void>((res) => sB.once('connect', res));
     sB.emit('register', userB.id);
 
-    // 8. wait for UI to show Online
+    // 8. wait for E2E UI to show Online
     await page.waitForSelector(`[data-testid="friend-status-${userB.id}"]:has-text("Online")`, { timeout: 5000 });
 
     // 9. disconnect B
     sB.disconnect();
 
-    // 10. wait for UI to show Offline again
+    // 10. wait for E2E UI to show Offline again
     await page.waitForSelector(`[data-testid="friend-status-${userB.id}"]:has-text("Offline")`, { timeout: 5000 });
   });
 });
@@ -297,7 +297,7 @@ test.describe.serial('Friend Presence UI (online/offline)', () => {
 // ============================================================
 // Lobby Page E2E (moved here)
 // ============================================================
-test.describe.serial('Lobby Page E2E', () => {
+test.describe.serial("Friend Module E2E UI (Lobby)", () => {
   test("1) Friends display in lobby friends panel", async ({ page, request }) => {
     // create host and friend
     const host = await request
@@ -344,34 +344,43 @@ test.describe.serial('Lobby Page E2E', () => {
     expect(uname).toContain(friend.username || "");
   });
 
-  test('2) Only online friends show enabled Invite button', async ({ page, request }) => {
-    const host = await request.post(`${BASE}/api/users/register`, { data: { username: `host2-${Date.now()}`, email: `host2-${Date.now()}@test.com`, password: "pw12345" } }).then(r => r.json());
-    const friend = await request.post(`${BASE}/api/users/register`, { data: { username: `friend2-${Date.now()}`, email: `friend2-${Date.now()}@test.com`, password: "pw12345" } }).then(r => r.json());
+  test("2) Only online friends show enabled Invite button", async ({ page, request }) => {
+    const host = await request
+      .post(`${BASE}/api/users/register`, { data: { username: `host2-${Date.now()}`, email: `host2-${Date.now()}@test.com`, password: "pw12345" } })
+      .then((r) => r.json());
+    const friend = await request
+      .post(`${BASE}/api/users/register`, {
+        data: { username: `friend2-${Date.now()}`, email: `friend2-${Date.now()}@test.com`, password: "pw12345" },
+      })
+      .then((r) => r.json());
 
     await request.post(`${BASE}/api/friends/${host.id}`, { data: { email: friend.email } });
 
-    const createResp = await request.post(`${BASE}/api/games`, { data: { playerName: 'host', lobbyName: `lobby-${Date.now()}`, isPrivate: true } });
+    const createResp = await request.post(`${BASE}/api/games`, { data: { playerName: "host", lobbyName: `lobby-${Date.now()}`, isPrivate: true } });
     const gameBody = await createResp.json();
     const gameId = gameBody?.game?.id ?? gameBody?.id;
     const hostPlayerId = gameBody?.playerId;
     expect(gameId).toBeTruthy();
 
     await page.goto(`http://localhost:3000/lobby/${gameId}`);
-    await page.evaluate(({ u, pid }: any) => {
-      localStorage.setItem('splendor_user', JSON.stringify(u));
-      if (pid) localStorage.setItem('currentPlayerId', pid);
-    }, { u: host, pid: hostPlayerId });
+    await page.evaluate(
+      ({ u, pid }: any) => {
+        localStorage.setItem("splendor_user", JSON.stringify(u));
+        if (pid) localStorage.setItem("currentPlayerId", pid);
+      },
+      { u: host, pid: hostPlayerId }
+    );
     await page.reload();
 
     // wait for friend entry and ensure invite button is disabled (offline)
     const inviteBtn = page.locator(`[data-testid="lobby-friend-invite-${friend.id}"]`);
-    await inviteBtn.waitFor({ state: 'visible', timeout: 5000 });
+    await inviteBtn.waitFor({ state: "visible", timeout: 5000 });
     expect(await inviteBtn.isDisabled()).toBe(true);
 
     // connect friend via presence socket to become online
-    const s: Socket = io(`${BASE}/presence`, { transports: ['websocket'] }) as any;
-    await new Promise<void>(res => s.once('connect', res));
-    s.emit('register', friend.id);
+    const s: Socket = io(`${BASE}/presence`, { transports: ["websocket"] }) as any;
+    await new Promise<void>((res) => s.once("connect", res));
+    s.emit("register", friend.id);
 
     // wait for Invite button to become enabled
     await expect(inviteBtn).toBeEnabled({ timeout: 5000 });
@@ -379,13 +388,19 @@ test.describe.serial('Lobby Page E2E', () => {
     s.disconnect();
   });
 
-  test('3) Players who are friends show friend icon in players list', async ({ page, request }) => {
-    const host = await request.post(`${BASE}/api/users/register`, { data: { username: `host3-${Date.now()}`, email: `host3-${Date.now()}@test.com`, password: "pw12345" } }).then(r => r.json());
-    const friend = await request.post(`${BASE}/api/users/register`, { data: { username: `friend3-${Date.now()}`, email: `friend3-${Date.now()}@test.com`, password: "pw12345" } }).then(r => r.json());
+  test("3) Players who are friends show friend icon in players list", async ({ page, request }) => {
+    const host = await request
+      .post(`${BASE}/api/users/register`, { data: { username: `host3-${Date.now()}`, email: `host3-${Date.now()}@test.com`, password: "pw12345" } })
+      .then((r) => r.json());
+    const friend = await request
+      .post(`${BASE}/api/users/register`, {
+        data: { username: `friend3-${Date.now()}`, email: `friend3-${Date.now()}@test.com`, password: "pw12345" },
+      })
+      .then((r) => r.json());
 
     await request.post(`${BASE}/api/friends/${host.id}`, { data: { email: friend.email } });
 
-    const createResp = await request.post(`${BASE}/api/games`, { data: { playerName: 'host', lobbyName: `lobby-${Date.now()}`, isPrivate: true } });
+    const createResp = await request.post(`${BASE}/api/games`, { data: { playerName: "host", lobbyName: `lobby-${Date.now()}`, isPrivate: true } });
     const gameBody = await createResp.json();
     const gameId = gameBody?.game?.id ?? gameBody?.id;
     const hostPlayerId = gameBody?.playerId;
@@ -396,15 +411,84 @@ test.describe.serial('Lobby Page E2E', () => {
 
     // open lobby as host
     await page.goto(`http://localhost:3000/lobby/${gameId}`);
-    await page.evaluate(({ u, pid }: any) => {
-      localStorage.setItem('splendor_user', JSON.stringify(u));
-      if (pid) localStorage.setItem('currentPlayerId', pid);
-    }, { u: host, pid: hostPlayerId });
+    await page.evaluate(
+      ({ u, pid }: any) => {
+        localStorage.setItem("splendor_user", JSON.stringify(u));
+        if (pid) localStorage.setItem("currentPlayerId", pid);
+      },
+      { u: host, pid: hostPlayerId }
+    );
     await page.reload();
 
     // Wait for player friend icon associated with friend's userId
     await page.waitForSelector(`[data-testid="lobby-player-friend-icon-${friend.id}"]`, { timeout: 5000 });
   });
 });
+
+
+// ============================================================
+// E2E UI E2E: Notification invite navigation
+// ============================================================
+test.describe.serial("Friend Module E2E UI (notification)", () => {
+  test("clicking a game invite notification navigates invitee to lobby", async ({ page, request }) => {
+    // create inviter A and invitee B
+    const userA = await request
+      .post(`${BASE}/api/users/register`, {
+        data: { username: `Notif-A-${Date.now()}`, email: `notif-a-${Date.now()}@test.com`, password: "Notif-A-pw" },
+      })
+      .then((r) => r.json());
+
+    const userB = await request
+      .post(`${BASE}/api/users/register`, {
+        data: { username: `Notif-B-${Date.now()}`, email: `notif-b-${Date.now()}@test.com`, password: "Notif-B-pw" },
+      })
+      .then((r) => r.json());
+
+    // create a private game by A
+    const createGame = await request.post(`${BASE}/api/games`, {
+      data: { playerName: "host", lobbyName: `notif-lobby-${Date.now()}`, isPrivate: true },
+    });
+    const gameBody = await createGame.json();
+    const gameId = gameBody?.game?.id ?? gameBody?.id;
+
+    // invite B
+    await request.post(`${BASE}/api/games/${gameId}/invite`, { data: { fromUserId: userA.id, toUserId: userB.id } });
+
+    // poll for notification for B
+    async function pollForNotification(userId: string, timeout = 10000, interval = 300) {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        const list = await request.get(`${BASE}/api/notifications/user/${userId}`).then((r) => r.json());
+        if (Array.isArray(list)) {
+          const found = list.find(
+            (n: any) => n.type === "game_invite" && (n.data?.gameId === gameId || n.gameId === gameId || n.data?.lobbyId === gameId)
+          );
+          if (found) return found;
+        }
+        await new Promise((res) => setTimeout(res, interval));
+      }
+      throw new Error("Timeout waiting for notification");
+    }
+
+    const notif = await pollForNotification(userB.id);
+    expect(notif).toBeDefined();
+
+    // open frontend as B (simulate login via localStorage like the other tests)
+    await page.goto("http://localhost:3000/");
+    await page.evaluate((u) => localStorage.setItem("splendor_user", JSON.stringify(u)), userB);
+    await page.reload();
+
+    // open notifications menu and click the notification item
+    await page.getByTestId("notification-button").click();
+    // wait for menu to populate
+    await page.waitForSelector(`[data-testid="notification-item-${notif.id}"]`, { timeout: 2000 });
+    await page.getByTestId(`notification-item-${notif.id}`).click();
+
+    // after clicking, the app should navigate to lobby route
+    await page.waitForURL(/\/lobby\//, { timeout: 3000 });
+    expect(page.url()).toMatch(/\/lobby\//);
+  });
+});
+
 
 

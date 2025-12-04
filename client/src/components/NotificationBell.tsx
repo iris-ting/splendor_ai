@@ -140,6 +140,7 @@ const NotificationBell: React.FC = () => {
       <IconButton
         color="inherit"
         onClick={handleClick}
+        data-testid="notification-button"
         sx={{ ml: 2 }}
       >
         <Badge badgeContent={unreadCount} color="error">
@@ -181,6 +182,7 @@ const NotificationBell: React.FC = () => {
           notifications.map((notification) => (
             <MenuItem
               key={notification.id}
+              data-testid={`notification-item-${notification.id}`}
               onClick={() => handleNotificationClick(notification)}
               sx={{
                 py: 1.5,

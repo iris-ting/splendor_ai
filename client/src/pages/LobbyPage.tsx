@@ -82,7 +82,7 @@ const LobbyPage: React.FC = () => {
 
   
 
-  // Kyle
+  // Kyle: These code is written with the support from GenAI (GPT 5.1) 
   const [friends, setFriends] = useState<FriendInfo[]>([]);
   const [inviteSuccess, setInviteSuccess] = useState(false);
   const handleInvite = async (friendUserId: string) => {
@@ -103,6 +103,16 @@ const LobbyPage: React.FC = () => {
       console.error("Error loading friends:", err);
     }
   };
+
+  // Listen for global friend-list changes (dispatched by Friends component)
+  useEffect(() => {
+    const handler = () => {
+      loadFriends();
+    };
+
+    window.addEventListener("friends:updated", handler);
+    return () => window.removeEventListener("friends:updated", handler);
+  }, [user]);
 
   const isFriend = (userId: string | null | undefined) => {
     if (!userId) return false;
@@ -157,7 +167,6 @@ const LobbyPage: React.FC = () => {
         const gameData = await gameService.getGame(gameId);
         setGame(gameData);
 
-        // Kyle: friends list
         if (currentPlayerId) {
           loadFriends();
         }
@@ -203,7 +212,6 @@ const LobbyPage: React.FC = () => {
       setPresence(list);
     });
 
-    return () => presenceSocketService.disconnect();
   }, [user]);
 
   const onlineFriendIds = presence.filter((p) => p.isOnline).map((p) => p.userId);
@@ -455,7 +463,7 @@ const LobbyPage: React.FC = () => {
               borderColor: "rgba(255, 255, 255, 0.1)",
             }}
           >
-            <List>
+                <List>
               {game.players.map((player, index) => {
                 const stats = player.userId ? playerStats.get(player.userId) : null;
                 const leaderboardRank = player.userId ? playerRanks.get(player.userId) : null;
@@ -465,6 +473,7 @@ const LobbyPage: React.FC = () => {
 
                 return (
                   <ListItem
+                    data-testid={`lobby-player-item-${player.id}`}
                     key={player.id}
                     secondaryAction={
                       isHost && index !== 0 && game.state === GameState.WAITING_FOR_PLAYERS ? (
@@ -493,6 +502,7 @@ const LobbyPage: React.FC = () => {
                           {isFriend(player.userId) && (
                             <Tooltip title="Friend">
                               <Group
+                                data-testid={`lobby-player-friend-icon-${player.userId}`}
                                 sx={{
                                   color: "rgba(135, 206, 250, 0.9)",
                                   fontSize: "1.2rem",
@@ -567,7 +577,7 @@ const LobbyPage: React.FC = () => {
               })}
             </List>
           </Paper>
-          {/* Kyle Friends */}
+          {/* Kyle: These code is written with the support from GenAI (GPT 5.1) */}
           {isAuthenticated && (
             <Fragment>
               <Typography variant="h6" gutterBottom sx={{ color: "white" }}>
@@ -589,10 +599,9 @@ const LobbyPage: React.FC = () => {
                         const isOnline = onlineFriendIds.includes(friend.friendId);
 
                         return (
-                          <ListItem
-                            key={friend.friendId}
-                            secondaryAction={
+                          <ListItem data-testid={`lobby-friend-item-${friend.friendId}`} key={friend.friendId} secondaryAction={
                               <Button
+                                data-testid={`lobby-friend-invite-${friend.friendId}`}
                                 onClick={() => handleInvite(friend.friendId)}
                                 variant="outlined"
                                 size="small"
@@ -610,8 +619,7 @@ const LobbyPage: React.FC = () => {
                               >
                                 {isOnline ? "Invite" : "Offline"}
                               </Button>
-                            }
-                          >
+                            }>
                             <ListItemText
                               primary={
                                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -624,7 +632,7 @@ const LobbyPage: React.FC = () => {
                                       backgroundColor: isOnline ? "#4caf50" : "gray",
                                     }}
                                   />
-                                  <Typography sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>
+                                  <Typography data-testid={`lobby-friend-username-${friend.friendId}`} sx={{ color: "white", fontWeight: 600 }}>{friend.username}</Typography>
                                 </Box>
                               }
                               secondary={<Typography sx={{ color: "rgba(255, 255, 255, 0.7)", fontSize: "0.8rem" }}>{friend.email}</Typography>}

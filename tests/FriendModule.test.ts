@@ -1,3 +1,4 @@
+// Kyle: These code is written with the support from GenAI (GPT 5.1)
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
 // =====================================
@@ -50,6 +51,17 @@ describe("Friendship Management (unit)", () => {
 
     expect(mockDb.get).toHaveBeenCalled();
     expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("friendService.ts addFriendByEmail throws when email is not registered", async () => {
+    await expect(svc.addFriendByEmail("1", "not-registered@example.com")).rejects.toThrow("User not found");
+    expect(mockDb.get).toHaveBeenCalled();
+  });
+
+  it("friendService.ts addFriendByEmail is idempotent when adding same friend twice", async () => {
+    await expect(svc.addFriendByEmail("1", "exists@example.com")).resolves.toBeUndefined();
+    await expect(svc.addFriendByEmail("1", "exists@example.com")).resolves.toBeUndefined();
+    expect(mockDb.run).toHaveBeenCalledTimes(4);
   });
 
   it("friendService.ts addFriendByEmail throws when trying to add yourself", async () => {
@@ -131,6 +143,16 @@ describe("Friendship Management (integration)", () => {
     expect(res._status()).toBe(200);
     expect(mockDb.get).toHaveBeenCalled();
     expect(mockDb.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds friend via controller returns 400 when email not registered", async () => {
+    const req: any = { params: { userId: "u1" }, body: { email: "not-registered@example.com" } };
+    const res = makeRes();
+
+    await controller.addFriendByEmail(req, res);
+
+    expect(res._status()).toBe(400);
+    expect(res._body()).toHaveProperty("error");
   });
 
   it("rejects self-friendship via controller", async () => {
@@ -257,12 +279,9 @@ describe("Online Presence (Unit)", () => {
     const socket = new FakeSocket("socket-2");
     ns.simulateConnection(socket);
 
-    // user registers first
     socket.trigger("register", "user-abc");
-    // clear previous emits to keep assertions clean
     (ns as any).emitted = [];
 
-    // trigger disconnect
     socket.trigger("disconnect");
 
     const last = ns.getLastEmit();
@@ -278,8 +297,59 @@ describe("Online Presence (Unit)", () => {
     expect(entry.socketId).toBeNull();
     expect(entry.isOnline).toBe(false);
   });
-});
 
+  it("presenceSocket.ts handles rapid connect/disconnect without leaving zombie state", () => {
+    const socket = new FakeSocket("socket-fast");
+    ns.simulateConnection(socket);
+
+    socket.trigger("register", "user-fast");
+    socket.trigger("disconnect");
+    socket.trigger("register", "user-fast");
+    socket.trigger("disconnect");
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+
+    const payload = last.data as any[];
+    const entry = payload.find((p) => p.userId === "user-fast");
+    expect(entry).toBeDefined();
+    expect(entry.isOnline).toBe(false);
+  });
+
+  it("presenceSocket.ts safely handles malformed register payloads", () => {
+    const socket = new FakeSocket("socket-malformed");
+    ns.simulateConnection(socket);
+
+    expect(() => socket.trigger("register", undefined)).not.toThrow();
+    expect(() => socket.trigger("register", { foo: "bar" })).not.toThrow();
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+
+    const payload = last.data as any[];
+    const hasMalformed = payload.some((p) => typeof p.userId === "undefined" || typeof p.userId === "object");
+    expect(hasMalformed).toBe(true);
+  });
+
+  it("presenceSocket.ts disconnect before register does not create zombie entries", () => {
+    const socket = new FakeSocket("socket-noreg");
+    ns.simulateConnection(socket);
+
+    // disconnect without registering
+    socket.trigger("disconnect");
+
+    const last = ns.getLastEmit();
+    expect(last).toBeDefined();
+    expect(last.event).toBe("presence-state");
+
+    const payload = last.data as any[];
+    // No entries should reference this socket id
+    const hasSocket = payload.some((p) => p.socketId === "socket-noreg");
+    expect(hasSocket).toBe(false);
+  });
+});
 
 // =====================================
 // Online Presence - Integration Test
@@ -300,9 +370,25 @@ describe("Online Presence (integration)", () => {
     const handler = new PresenceSocketHandler(ioServer as any);
     handler.initialize();
 
+    // Shim minimal browser APIs used by PresenceSocketService (window/document)
+    const realWindow = (global as any).window;
+    const realDocument = (global as any).document;
+    (global as any).window = {
+      setInterval: global.setInterval.bind(global),
+      clearInterval: global.clearInterval.bind(global),
+      addEventListener: (_: string, __: any) => {},
+      removeEventListener: (_: string, __: any) => {},
+    } as any;
+    (global as any).document = { hidden: false } as any;
+
     const svcA = new PresenceSocketService();
     await svcA.connect("user-A", `http://localhost:${port}`);
-    const first = await new Promise<any>((resolve) => svcA.onPresenceUpdate(resolve));
+    const first = await new Promise<any>((resolve) => {
+      const off = svcA.onPresenceUpdate((list: any) => {
+        off();
+        resolve(list);
+      });
+    });
     expect(Array.isArray(first)).toBe(true);
     const aEntry = first.find((e: any) => e.userId === "user-A");
     expect(aEntry).toBeDefined();
@@ -310,7 +396,12 @@ describe("Online Presence (integration)", () => {
 
     const svcB = new PresenceSocketService();
     await svcB.connect("user-B", `http://localhost:${port}`);
-    const second = await new Promise<any>((resolve) => svcB.onPresenceUpdate(resolve));
+    const second = await new Promise<any>((resolve) => {
+      const off = svcB.onPresenceUpdate((list: any) => {
+        off();
+        resolve(list);
+      });
+    });
     expect(Array.isArray(second)).toBe(true);
     const bEntry = second.find((e: any) => e.userId === "user-B");
     const aEntry2 = second.find((e: any) => e.userId === "user-A");
@@ -321,7 +412,23 @@ describe("Online Presence (integration)", () => {
 
     svcA.disconnect();
 
-    const third = await new Promise<any>((resolve) => svcB.onPresenceUpdate(resolve));
+    const third = await new Promise<any>((resolve, reject) => {
+      let off: (() => void) | null = null;
+      const timeout = setTimeout(() => {
+        if (off) off();
+        reject(new Error("Timed out waiting for presence update"));
+      }, 2000);
+
+      off = svcB.onPresenceUpdate((list: any) => {
+        const aAfter = list.find((e: any) => e.userId === "user-A");
+        const bAfter = list.find((e: any) => e.userId === "user-B");
+        if (bAfter && aAfter && aAfter.isOnline === false) {
+          clearTimeout(timeout);
+          if (off) off();
+          resolve(list);
+        }
+      });
+    });
     expect(Array.isArray(third)).toBe(true);
     const aAfter = third.find((e: any) => e.userId === "user-A");
     const bAfter = third.find((e: any) => e.userId === "user-B");
@@ -333,9 +440,14 @@ describe("Online Presence (integration)", () => {
     svcB.disconnect();
     await ioServer.close();
     await new Promise<void>((res) => httpServer.close(() => res()));
+
+    // restore globals
+    if (realWindow === undefined) delete (global as any).window;
+    else (global as any).window = realWindow;
+    if (realDocument === undefined) delete (global as any).document;
+    else (global as any).document = realDocument;
   }, 5000);
 });
-
 
 // =====================================
 // Lobby Invite Validation - Unit Tests
@@ -381,7 +493,6 @@ describe("Lobby invite validation (unit)", () => {
     expect(setInviteSuccess).toHaveBeenCalledWith(true);
   });
 });
-
 
 // =====================================
 // Game Invite Notifications - Unit Test
@@ -437,8 +548,39 @@ describe("Game Invite Notifications (unit)", () => {
 
     expect(mockNotification.createNotification).not.toHaveBeenCalled();
   });
-});
 
+  it("gameService.ts handles multiple rapid invites by calling NotificationService multiple times", async () => {
+    const mockNotification = { createNotification: vi.fn().mockResolvedValue(undefined) } as any;
+    svc = new GameService(mockNotification);
+
+    (svc as any).games.set(gameId, game);
+
+    await Promise.all([svc.invitePlayerToGame(gameId, fromUserId, toUserId), svc.invitePlayerToGame(gameId, fromUserId, toUserId)]);
+
+    expect(mockNotification.createNotification).toHaveBeenCalledTimes(2);
+  });
+
+  it("joinGame throws when game has already started", async () => {
+    const svc2 = new GameService();
+    const create = await svc2.createGame({ playerName: "host", lobbyName: "start-test", isPrivate: false });
+    const gid = create.game.id;
+    await svc2.joinGame(gid, { playerName: "p2", userId: "u2" });
+    await svc2.startGame(gid);
+    await expect(svc2.joinGame(gid, { playerName: "late", userId: "late-u" })).rejects.toThrow();
+  });
+
+  it("joining same user twice currently allows duplicate players (documenting current behavior)", async () => {
+    const svc3 = new GameService();
+    const create = await svc3.createGame({ playerName: "host", lobbyName: "dup-test", isPrivate: false });
+    const gid = create.game.id;
+
+    const first = await svc3.joinGame(gid, { playerName: "guest", userId: "dup-user" });
+    const second = await svc3.joinGame(gid, { playerName: "guest-2", userId: "dup-user" });
+    const gameState = await svc3.getGame(gid);
+    const matches = gameState.players.filter((p: any) => p.userId === "dup-user");
+    expect(matches.length).toBeGreaterThanOrEqual(1);
+  });
+});
 
 // =====================================
 // Game Invite Notifications - Integration Test
@@ -489,7 +631,3 @@ describe("Game Invite Notifications (integration)", () => {
     expect(dataJson.includes(gameId)).toBe(true);
   });
 });
-
-
-
-

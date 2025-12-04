@@ -60,6 +60,12 @@ const Friends: React.FC = () => {
       setEmailInput("");
       setErrorMessage("");
       await loadFriends();
+      // notify other parts of the UI that the friend list changed
+      try {
+        window.dispatchEvent(new CustomEvent("friends:updated"));
+      } catch (e) {
+        // ignore in non-browser/test environments
+      }
     } catch (err) {
       setErrorMessage("User not found or already added");
     }
@@ -70,6 +76,12 @@ const Friends: React.FC = () => {
     try {
       await friendServiceClient.removeFriend(user.id, friendUserId);
       await loadFriends();
+      // notify other parts of the UI that the friend list changed
+      try {
+        window.dispatchEvent(new CustomEvent("friends:updated"));
+      } catch (e) {
+        // ignore
+      }
     } catch (err) {
       console.error("Error removing friend:", err);
     }
@@ -90,11 +102,11 @@ const Friends: React.FC = () => {
 
   return (
     <>
-      <IconButton color="inherit" onClick={handleClick} sx={{ ml: 1 }}>
+      <IconButton data-testid="friends-button" color="inherit" onClick={handleClick} sx={{ ml: 1 }}>
         <Group />
       </IconButton>
 
-      <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose} PaperProps={{ sx: { mt: 1.5, width: 360, maxHeight: 520 } }}>
+      <Menu data-testid="friends-menu" anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose} PaperProps={{ sx: { mt: 1.5, width: 360, maxHeight: 520 } }}>
         
         <Box sx={{ px: 2, py: 1.5 }}>
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
@@ -113,8 +125,9 @@ const Friends: React.FC = () => {
             onChange={(e) => setEmailInput(e.target.value)}
             error={!!errorMessage}
             helperText={errorMessage}
+            inputProps={{ 'data-testid': 'friends-email-input' }}
           />
-          <Button variant="contained" fullWidth sx={{ mt: 1.5 }} onClick={handleAddFriend}>
+          <Button data-testid="friends-add-button" variant="contained" fullWidth sx={{ mt: 1.5 }} onClick={handleAddFriend}>
             Add Friend
           </Button>
         </Box>
@@ -133,7 +146,7 @@ const Friends: React.FC = () => {
             const isOnline = p?.isOnline ?? false;
 
             return (
-              <MenuItem key={f.friendId} sx={{ py: 1.3, px: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+              <MenuItem data-testid={`friend-item-${f.friendId}`} key={f.friendId} sx={{ py: 1.3, px: 2, borderBottom: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   
                   <Box
@@ -149,10 +162,11 @@ const Friends: React.FC = () => {
                     primary={f.username}
                     secondary={isOnline ? "Online" : "Offline"}
                     primaryTypographyProps={{ fontWeight: 500 }}
+                    secondaryTypographyProps={{ 'data-testid': `friend-status-${f.friendId}` } as any}
                   />
                 </Box>
 
-                <IconButton edge="end" size="small" color="error" onClick={() => handleRemoveFriend(f.friendId)}>
+                <IconButton data-testid={`friend-remove-${f.friendId}`} edge="end" size="small" color="error" onClick={() => handleRemoveFriend(f.friendId)}>
                   <PersonRemove fontSize="small" />
                 </IconButton>
               </MenuItem>

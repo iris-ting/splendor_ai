@@ -11,5 +11,9 @@ export default function achievementRoutes(achievementService: AchievementService
   router.get('/user/:userId', controller.getUserAchievements);
   router.get('/user/:userId/progress', controller.getUserAchievementProgress);
   router.get('/user/:userId/summary', controller.getUserAchievementSummary);
+  
+  // Process game achievements
+  router.post('/process', controller.processGameAchievements);
+  
   return router;
 }

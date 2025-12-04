@@ -1,3 +1,4 @@
+// used Claude 4 for generating the initial version of this file
 import { v4 as uuidv4 } from 'uuid';
 import { DatabaseConnection } from '../infrastructure/database';
 import { 

@@ -1,3 +1,4 @@
+// used Claude 4 for generating the code of this file
 import { Request, Response } from 'express';
 import { AchievementService } from '../services/achievementService';
 

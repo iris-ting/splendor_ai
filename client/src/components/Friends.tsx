@@ -60,6 +60,12 @@ const Friends: React.FC = () => {
       setEmailInput("");
       setErrorMessage("");
       await loadFriends();
+      // notify other parts of the UI that the friend list changed
+      try {
+        window.dispatchEvent(new CustomEvent("friends:updated"));
+      } catch (e) {
+        // ignore in non-browser/test environments
+      }
     } catch (err) {
       setErrorMessage("User not found or already added");
     }
@@ -70,6 +76,12 @@ const Friends: React.FC = () => {
     try {
       await friendServiceClient.removeFriend(user.id, friendUserId);
       await loadFriends();
+      // notify other parts of the UI that the friend list changed
+      try {
+        window.dispatchEvent(new CustomEvent("friends:updated"));
+      } catch (e) {
+        // ignore
+      }
     } catch (err) {
       console.error("Error removing friend:", err);
     }

@@ -300,9 +300,25 @@ describe("Online Presence (integration)", () => {
     const handler = new PresenceSocketHandler(ioServer as any);
     handler.initialize();
 
+    // Shim minimal browser APIs used by PresenceSocketService (window/document)
+    const realWindow = (global as any).window;
+    const realDocument = (global as any).document;
+    (global as any).window = {
+      setInterval: global.setInterval.bind(global),
+      clearInterval: global.clearInterval.bind(global),
+      addEventListener: (_: string, __: any) => {},
+      removeEventListener: (_: string, __: any) => {},
+    } as any;
+    (global as any).document = { hidden: false } as any;
+
     const svcA = new PresenceSocketService();
     await svcA.connect("user-A", `http://localhost:${port}`);
-    const first = await new Promise<any>((resolve) => svcA.onPresenceUpdate(resolve));
+    const first = await new Promise<any>((resolve) => {
+      const off = svcA.onPresenceUpdate((list: any) => {
+        off();
+        resolve(list);
+      });
+    });
     expect(Array.isArray(first)).toBe(true);
     const aEntry = first.find((e: any) => e.userId === "user-A");
     expect(aEntry).toBeDefined();
@@ -310,7 +326,12 @@ describe("Online Presence (integration)", () => {
 
     const svcB = new PresenceSocketService();
     await svcB.connect("user-B", `http://localhost:${port}`);
-    const second = await new Promise<any>((resolve) => svcB.onPresenceUpdate(resolve));
+    const second = await new Promise<any>((resolve) => {
+      const off = svcB.onPresenceUpdate((list: any) => {
+        off();
+        resolve(list);
+      });
+    });
     expect(Array.isArray(second)).toBe(true);
     const bEntry = second.find((e: any) => e.userId === "user-B");
     const aEntry2 = second.find((e: any) => e.userId === "user-A");
@@ -321,7 +342,23 @@ describe("Online Presence (integration)", () => {
 
     svcA.disconnect();
 
-    const third = await new Promise<any>((resolve) => svcB.onPresenceUpdate(resolve));
+    const third = await new Promise<any>((resolve, reject) => {
+      let off: (() => void) | null = null;
+      const timeout = setTimeout(() => {
+        if (off) off();
+        reject(new Error("Timed out waiting for presence update"));
+      }, 2000);
+
+      off = svcB.onPresenceUpdate((list: any) => {
+        const aAfter = list.find((e: any) => e.userId === "user-A");
+        const bAfter = list.find((e: any) => e.userId === "user-B");
+        if (bAfter && aAfter && aAfter.isOnline === false) {
+          clearTimeout(timeout);
+          if (off) off();
+          resolve(list);
+        }
+      });
+    });
     expect(Array.isArray(third)).toBe(true);
     const aAfter = third.find((e: any) => e.userId === "user-A");
     const bAfter = third.find((e: any) => e.userId === "user-B");
@@ -333,6 +370,10 @@ describe("Online Presence (integration)", () => {
     svcB.disconnect();
     await ioServer.close();
     await new Promise<void>((res) => httpServer.close(() => res()));
+
+    // restore globals
+    if (realWindow === undefined) delete (global as any).window; else (global as any).window = realWindow;
+    if (realDocument === undefined) delete (global as any).document; else (global as any).document = realDocument;
   }, 5000);
 });
 

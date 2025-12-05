@@ -26,6 +26,8 @@
     "socket.io": "^4.7.2",
     "sqlite3": "^5.1.7",
     "uuid": "^9.0.0"
+  ,
+    "undici": "^6.2.2"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

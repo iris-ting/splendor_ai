@@ -12,6 +12,7 @@ import userRoutes from './routes/userRoutes';
 import lobbyRoutes from './routes/lobbyRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import achievementRoutes from './routes/achievementRoutes';
+import aiRoutes from './routes/aiRoutes';
 import { GameSocketHandler } from './sockets/gameSocket';
 import { GameService } from './services/gameService';
 import { AchievementService } from './services/achievementService';
@@ -71,11 +72,12 @@ morgan.token('body', (req: any) => {
 });
 
 const morganFormat = ':date[iso] :method :url :status - :body';
-
 const PORT = process.env.PORT || 3001;
 
 // Middleware
 app.use(helmet());
+// Allow requests from the client dev server (default Vite port 5173).
+// In production, set CLIENT_URL in env to your deployed client origin.
 app.use(cors({
   origin: process.env.CLIENT_URL || "http://localhost:3000"
 }));
@@ -99,6 +101,8 @@ app.use('/api/lobbies', lobbyRoutes());
 app.use('/api/notifications', notificationRoutes());
 app.use('/api/achievements', achievementRoutes(achievementService));
 app.use("/api/friends", friendsRoutes());
+// AI proxy route: forwards requests from frontend to local Ollama instance
+app.use('/api/ai', aiRoutes);
 
 // API Documentation endpoint
 app.get('/api-spec', (req, res) => {

@@ -74,7 +74,19 @@ describe('AI recommendation route - UNIT TESTS', () => {
     expect(res.body).toHaveProperty('error');
   });
 
+  // unit test to test teammate's ai service
+  // missing game and playerId
+  it('[UNIT] returns 400 when game or playerId is missing', async () => {
+    const app = createApp();
 
+    const res = await supertest(app)
+      .post('/api/ai/recommendation')
+      .send({}); // missing both
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+  
   // ---- Error Handling ----
   // These tests were previously skipped due to undici mocking issues.
   // Now they use the injected mock request function and can run as normal unit tests.
@@ -108,6 +120,22 @@ describe('AI recommendation route - UNIT TESTS', () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('aiUnavailable', true);
     expect(res.body).toHaveProperty('message');
+  });
+
+  // Simulate a timeout error from the AI provider
+  it('[UNIT] returns AI unavailable when AI provider times out', async () => {
+    const app = createApp();
+
+    requestMock.mockRejectedValueOnce(new Error('Request timeout'));
+
+    const res = await supertest(app)
+      .post('/api/ai/recommendation')
+      .send({ game: baseGame, playerId: 'p1' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('aiUnavailable', true);
+    expect(res.body).toHaveProperty('message');
+    expect(res.body.message).toContain('sleeping');
   });
 
   it('[UNIT] returns AI unavailable when AI provider is unreachable', async () => {

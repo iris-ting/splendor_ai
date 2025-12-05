@@ -39,6 +39,12 @@ To run the entire test suite (server, client, and shared):
 npm run test
 ```
 
+To run the end-to-end test for the 3 services (except for the ai-recommendation service):
+
+```bash
+npm run test:e2e
+```
+
 ## Local LLM Setup
 This project includes an AI-powered recommendation feature that uses a locally hosted Large Language Model (LLM) through **Ollama**. Follow the steps below to enable AI gameplay assistance.
 

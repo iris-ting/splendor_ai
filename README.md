@@ -15,36 +15,6 @@ Additionally, the project integrates a local LLM (via [Ollama](https://docs.olla
 2. Install the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
 3. Click "Reopen in Container" when prompted
 
-### Launch
-
-To start the entire application:
-
-```bash
-npm run dev
-```
-
-This will bring up the frontend server on port 3000 and the backend server on port 3001.
-
-To forcibly stop the application:
-
-```bash
-npm run kill
-```
-
-### Test
-
-To run the entire test suite (server, client, and shared):
-
-```bash
-npm run test
-```
-
-To run the end-to-end test for the 3 services (except for the ai-recommendation service):
-
-```bash
-npm run test:e2e
-```
-
 ## Local LLM Setup
 This project includes an AI-powered recommendation feature that uses a locally hosted Large Language Model (LLM) through **Ollama**. Follow the steps below to enable AI gameplay assistance.
 
@@ -79,4 +49,54 @@ To allow the container to reach Ollama, the backend uses:
 ```arduino
 http://host.docker.internal:11434
 ```
-No additional configuration is required.
+
+### Launch
+
+To start the entire application:
+
+```bash
+npm run dev
+```
+
+This will bring up the frontend server on port 3000 and the backend server on port 3001.
+
+To forcibly stop the application:
+
+```bash
+npm run kill
+```
+
+### Test
+
+To run the entire test suite (server, client, and shared):
+
+```bash
+npm run test
+```
+
+To run the end-to-end test for the 3 services (except for the ai-recommendation service):
+
+```bash
+npm run test:e2e
+```
+
+To run the unit tests and integrated tests for ai card recommendation service:
+1. after completing local LLM setup, turn on the ollama service:
+```bash
+ollama serve
+```
+2. use another terminal to run following code
+```bash
+npm run test:llm:unit
+```
+
+To run the end-to-end test for for ai card recommendation service:
+
+1. after completing local LLM setup, turn on the ollama service:
+```bash
+ollama serve
+```
+2. use another terminal to run following code
+```bash
+npm run test:llm:e2e
+```

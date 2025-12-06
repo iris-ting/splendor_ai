@@ -24,26 +24,26 @@ export class GameController {
     try {
       const { playerName, lobbyName, isPrivate, userId } = req.body;
 
-      log.info('Creating new game', { playerName, lobbyName, isPrivate, userId });
+      log.info("Creating new game", { playerName, lobbyName, isPrivate, userId });
 
       const result = await this.gameService.createGame({
         playerName,
         lobbyName,
         isPrivate,
-        userId
+        userId,
       });
 
-      log.info('Game created successfully', {
+      log.info("Game created successfully", {
         gameId: result.game.id,
         lobbyName: result.game.name,
         playerId: result.playerId,
         isPrivate: result.game.isPrivate,
-        inviteCode: result.game.inviteCode
+        inviteCode: result.game.inviteCode,
       });
 
       res.status(201).json(result);
     } catch (error) {
-      log.error('Failed to create game', error);
+      log.error("Failed to create game", error);
       res.status(400).json({ error: (error as Error).message });
     }
   };
@@ -51,9 +51,9 @@ export class GameController {
   getGame = async (req: Request, res: Response) => {
     try {
       const { gameId } = req.params;
-      log.info('Getting game', { gameId });
+      log.info("Getting game", { gameId });
       const game = await this.gameService.getGame(gameId);
-      log.info('Game retrieved successfully', { gameId, playerCount: game.players.length });
+      log.info("Game retrieved successfully", { gameId, playerCount: game.players.length });
       res.json(game);
     } catch (error) {
       res.status(404).json({ error: (error as Error).message });
@@ -65,21 +65,21 @@ export class GameController {
       const { gameId } = req.params;
       const { playerName, userId } = req.body;
 
-      log.info('Player joining game', { gameId, playerName, userId });
+      log.info("Player joining game", { gameId, playerName, userId });
 
       const result = await this.gameService.joinGame(gameId, {
         playerName,
-        userId
+        userId,
       });
 
-      log.info('Player joined successfully', {
+      log.info("Player joined successfully", {
         gameId,
-        playerId: result.playerId
+        playerId: result.playerId,
       });
 
       res.json(result);
     } catch (error) {
-      log.error('Failed to join game', error);
+      log.error("Failed to join game", error);
       res.status(400).json({ error: (error as Error).message });
     }
   };
@@ -100,15 +100,15 @@ export class GameController {
       const { gameId } = req.params;
       const { hostPlayerId, playerIdToKick } = req.body;
 
-      log.info('Host kicking player', { gameId, hostPlayerId, playerIdToKick });
+      log.info("Host kicking player", { gameId, hostPlayerId, playerIdToKick });
 
       const game = await this.gameService.kickPlayer(gameId, hostPlayerId, playerIdToKick);
-      
-      log.info('Player kicked successfully', { gameId, playerIdToKick });
-      
+
+      log.info("Player kicked successfully", { gameId, playerIdToKick });
+
       res.json(game);
     } catch (error) {
-      log.error('Failed to kick player', error);
+      log.error("Failed to kick player", error);
       res.status(400).json({ error: (error as Error).message });
     }
   };
@@ -117,22 +117,22 @@ export class GameController {
     try {
       const { inviteCode, playerName, userId } = req.body;
 
-      log.info('Joining game by invite code', { inviteCode, playerName, userId });
+      log.info("Joining game by invite code", { inviteCode, playerName, userId });
 
       const result = await this.gameService.joinGameByInviteCode(inviteCode, {
         playerName,
-        userId
+        userId,
       });
 
-      log.info('Game joined successfully by invite code', {
+      log.info("Game joined successfully by invite code", {
         gameId: result.game.id,
         playerId: result.playerId,
-        inviteCode
+        inviteCode,
       });
 
       res.json(result);
     } catch (error) {
-      log.error('Failed to join game by invite code', error);
+      log.error("Failed to join game by invite code", error);
       res.status(400).json({ error: (error as Error).message });
     }
   };
@@ -151,19 +151,19 @@ export class GameController {
     const { playerId, tokens } = req.body;
 
     try {
-      log.info('Take tokens action', { gameId, playerId, tokens });
+      log.info("Take tokens action", { gameId, playerId, tokens });
       const game = await this.gameService.takeTokens(gameId, playerId, tokens);
-      log.info('Tokens taken successfully', {
+      log.info("Tokens taken successfully", {
         gameId,
         playerId,
         tokens,
         currentPlayer: game.currentPlayerIndex,
-        playerTokens: game.players.find(p => p.id === playerId)?.tokens,
-        boardTokens: game.board.tokens
+        playerTokens: game.players.find((p) => p.id === playerId)?.tokens,
+        boardTokens: game.board.tokens,
       });
       res.json(game);
     } catch (error) {
-      log.error('Failed to take tokens', { gameId, playerId, tokens, error });
+      log.error("Failed to take tokens", { gameId, playerId, tokens, error });
       res.status(400).json({ error: (error as Error).message });
     }
   };
@@ -205,19 +205,19 @@ export class GameController {
     try {
       const { gameId } = req.params;
 
-      log.info('Starting game', { gameId });
+      log.info("Starting game", { gameId });
 
       const game = await this.gameService.startGame(gameId);
 
-      log.info('Game started successfully', {
+      log.info("Game started successfully", {
         gameId,
         playerCount: game.players.length,
-        state: game.state
+        state: game.state,
       });
 
       res.json(game);
     } catch (error) {
-      log.error('Failed to start game', error);
+      log.error("Failed to start game", error);
       res.status(400).json({ error: (error as Error).message });
     }
   };
@@ -229,21 +229,21 @@ export class GameController {
 
       console.log(`[${new Date().toISOString()}] CONTROLLER: Ending game`, {
         gameId,
-        playerId
+        playerId,
       });
 
       const game = await this.gameService.endGame(gameId, playerId);
 
       console.log(`[${new Date().toISOString()}] CONTROLLER: Game ended successfully`, {
         gameId,
-        endedBy: playerId
+        endedBy: playerId,
       });
 
       res.json(game);
     } catch (error) {
       console.error(`[${new Date().toISOString()}] CONTROLLER: Error ending game`, {
         gameId: req.params.gameId,
-        error: (error as Error).message
+        error: (error as Error).message,
       });
       res.status(400).json({ error: (error as Error).message });
     }
@@ -256,23 +256,71 @@ export class GameController {
   setGameState = async (req: Request, res: Response) => {
     try {
       // Only allow in development/test mode
-      if (process.env.NODE_ENV === 'production') {
-        return res.status(403).json({ error: 'This endpoint is not available in production' });
+      if (process.env.NODE_ENV === "production") {
+        return res.status(403).json({ error: "This endpoint is not available in production" });
       }
 
       const { gameId } = req.params;
       const customState = req.body;
 
-      log.info('Setting custom game state', { gameId, customState });
+      log.info("Setting custom game state", { gameId, customState });
 
       const game = await this.gameService.setGameState(gameId, customState);
 
-      log.info('Game state set successfully', { gameId });
+      log.info("Game state set successfully", { gameId });
 
       res.json(game);
     } catch (error) {
-      log.error('Failed to set game state', error);
+      log.error("Failed to set game state", error);
       res.status(400).json({ error: (error as Error).message });
+    }
+  };
+
+  getSpectatorMessage = async (req: Request, res: Response) => {
+    try {
+      const { gameId } = req.params;
+      // return full history for the game
+      const msgs = this.gameService.getSpectatorMessages(gameId);
+      res.json({ messages: msgs });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get spectator message" });
+    }
+  };
+
+  setSpectatorMessage = async (req: Request, res: Response) => {
+    try {
+      const { gameId } = req.params;
+      const { message } = req.body;
+
+      if (!message || message.trim() === "") {
+        return res.status(400).json({ error: "Message cannot be empty" });
+      }
+
+      this.gameService.setSpectatorMessage(gameId, message);
+
+      res.json({ status: "ok" });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to post spectator message" });
+    }
+  };
+
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
+  invitePlayerToGame = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { gameId } = req.params;
+      const { fromUserId, toUserId } = req.body;
+
+      if (!fromUserId || !toUserId) {
+        res.status(400).json({ error: "Missing fromUserId or toUserId" });
+        return;
+      }
+
+      await this.gameService.invitePlayerToGame(gameId, fromUserId, toUserId);
+
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error("Error inviting player:", error);
+      res.status(500).json({ error: (error as Error).message });
     }
   };
 }

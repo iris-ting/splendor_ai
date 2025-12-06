@@ -26,7 +26,7 @@ export interface CreateNotificationRequest {
   type: Notification['type'];
   title: string;
   message: string;
-  data?: any;
+  data?: any; // We can put gameId here for invites, etc.
 }
 
 class NotificationServiceClient {

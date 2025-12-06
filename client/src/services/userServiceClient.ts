@@ -58,9 +58,15 @@ class UserServiceClient {
       const response = await axios.get(`${this.baseURL}/${userId}/leaderboard-rank`);
       return response.data.rank;
     } catch (error) {
-      console.error('Failed to get user leaderboard rank:', error);
+      console.error("Failed to get user leaderboard rank:", error);
       return null;
     }
+  }
+
+  // Kyle: These code is written with the support from GenAI (GPT 5.1)
+  async getAllUsers(): Promise<User[]> {
+    const response = await axios.get(`${this.baseURL}`);
+    return response.data;
   }
 
   async searchUsers(query: string, limit: number = 10): Promise<User[]> {

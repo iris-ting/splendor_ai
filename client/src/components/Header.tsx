@@ -1,9 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppBar, Toolbar, Typography, Button, Box } from '@mui/material';
-import { AccountCircle, Logout, PersonAdd, Login, EmojiEvents } from '@mui/icons-material';
+import { AccountCircle, Logout, PersonAdd, Login, EmojiEvents, Star } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import NotificationBell from './NotificationBell';
+import Friends from './Friends';
 
 interface HeaderProps {
   gameTitle?: string;
@@ -33,8 +34,8 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
         position="static"
         elevation={0}
         sx={{
-          background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+          background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
         }}
       >
         <Toolbar>
@@ -43,48 +44,62 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
             component="div"
             sx={{
               flexGrow: 1,
-              color: 'white',
+              color: "white",
               fontFamily: '"Cinzel", serif',
               fontWeight: 600,
-              textShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
-              letterSpacing: '0.02em',
-              cursor: 'pointer',
+              textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)",
+              letterSpacing: "0.02em",
+              cursor: "pointer",
             }}
             onClick={handleTitleClick}
           >
             {gameTitle}
           </Typography>
-
+            
           {isAuthenticated && user ? (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Friends />
               <NotificationBell />
 
               <Button
                 color="inherit"
                 startIcon={<EmojiEvents />}
-                onClick={() => navigate('/leaderboard')}
+                onClick={() => navigate("/leaderboard")}
                 sx={{
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  "&:hover": {
+                    backgroundColor: "rgba(255, 255, 255, 0.08)",
                   },
                 }}
               >
                 Leaderboard
               </Button>
-              
+
+              <Button
+                color="inherit"
+                startIcon={<Star />}
+                onClick={() => navigate("/achievements")}
+                sx={{
+                  "&:hover": {
+                    backgroundColor: "rgba(255, 255, 255, 0.08)",
+                  },
+                }}
+              >
+                Achievements
+              </Button>
+
               <Box
                 sx={{
-                  display: 'flex',
-                  alignItems: 'center',
+                  display: "flex",
+                  alignItems: "center",
                   gap: 1,
                   px: 2,
                   py: 0.5,
                   borderRadius: 1,
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  backgroundColor: "rgba(255, 255, 255, 0.1)",
                 }}
               >
                 <AccountCircle />
-                <Typography variant="body1" sx={{ color: 'white' }}>
+                <Typography variant="body1" sx={{ color: "white" }}>
                   {user.username}
                 </Typography>
               </Box>
@@ -94,8 +109,8 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
                 startIcon={<Logout />}
                 onClick={handleLogout}
                 sx={{
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  "&:hover": {
+                    backgroundColor: "rgba(255, 255, 255, 0.1)",
                   },
                 }}
               >
@@ -103,14 +118,14 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
               </Button>
             </Box>
           ) : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Button
                 color="inherit"
                 startIcon={<EmojiEvents />}
-                onClick={() => navigate('/leaderboard')}
+                onClick={() => navigate("/leaderboard")}
                 sx={{
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  "&:hover": {
+                    backgroundColor: "rgba(255, 255, 255, 0.08)",
                   },
                 }}
               >
@@ -119,10 +134,10 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
               <Button
                 color="inherit"
                 startIcon={<PersonAdd />}
-                onClick={() => navigate('/auth?mode=register')}
+                onClick={() => navigate("/auth?mode=register")}
                 sx={{
-                  '&:hover': {
-                    backgroundColor: 'rgba(138, 43, 226, 0.2)',
+                  "&:hover": {
+                    backgroundColor: "rgba(138, 43, 226, 0.2)",
                   },
                 }}
               >
@@ -131,10 +146,10 @@ const Header: React.FC<HeaderProps> = ({ gameTitle = 'Splendor', onTitleClick })
               <Button
                 color="inherit"
                 startIcon={<Login />}
-                onClick={() => navigate('/auth?mode=login')}
+                onClick={() => navigate("/auth?mode=login")}
                 sx={{
-                  '&:hover': {
-                    backgroundColor: 'rgba(138, 43, 226, 0.2)',
+                  "&:hover": {
+                    backgroundColor: "rgba(138, 43, 226, 0.2)",
                   },
                 }}
               >

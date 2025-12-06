@@ -16,6 +16,7 @@ import { gameService } from '../services/gameService';
 import { socketService } from '../services/socketService';
 import GameBoard from '../components/GameBoard';
 import PlayerArea from '../components/PlayerArea';
+import RecommendationButton from '../components/RecommendationButton';
 import { colors, borderRadius } from '../theme';
 
 const GamePage: React.FC = () => {
@@ -29,6 +30,11 @@ const GamePage: React.FC = () => {
   const [endGameDialogOpen, setEndGameDialogOpen] = useState(false);
   const [isEndingGame, setIsEndingGame] = useState(false);
   const [gameTerminatedDialog, setGameTerminatedDialog] = useState(false);
+
+  // spectator chat (read-only)
+  const [chatMessages, setChatMessages] = useState<
+    { sender: string; message: string; timestamp: number }[]
+  >([]);
 
   useEffect(() => {
     if (!gameId) return;
@@ -68,6 +74,11 @@ const GamePage: React.FC = () => {
           }
         });
 
+        // spectator chat listener
+        socketService.onSpectatorChat((chat) => {
+          setChatMessages((prev) => [...prev, chat]);
+        });
+
       } catch (error) {
         console.error('Error initializing game:', error);
       } finally {
@@ -80,7 +91,8 @@ const GamePage: React.FC = () => {
     return () => {
       socketService.disconnect();
     };
-  }, [gameId]);
+  }, [gameId, navigate, currentPlayer]);
+
 
   // Check for game completion
   useEffect(() => {
@@ -182,6 +194,7 @@ const GamePage: React.FC = () => {
   }
 
   return (
+    <>
     <Box
       sx={{
         minHeight: '100vh',
@@ -240,6 +253,25 @@ const GamePage: React.FC = () => {
         >
           Players
         </Typography>
+
+        {/* Recommendation button visible when it's the current player's turn */}
+        {/* {Boolean(currentPlayer && game.players[game.currentPlayerIndex]?.id === currentPlayer && game.state !== GameState.FINISHED) && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+            <RecommendationButton />
+          </Box>
+        )} */}
+        {Boolean(
+          currentPlayer &&
+          game.players[game.currentPlayerIndex]?.id === currentPlayer &&
+          game.state !== GameState.FINISHED
+        ) && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+            <RecommendationButton
+              game={game}
+              currentPlayerId={currentPlayer}
+            />
+          </Box>
+        )}
 
         {/* All Players */}
         {game.players.map((player, index) => (
@@ -499,6 +531,49 @@ const GamePage: React.FC = () => {
         </DialogActions>
       </Dialog>
     </Box>
+
+    {/* READ-ONLY SPECTATOR CHAT OVERLAY */}
+    <Box
+      sx={{
+        position: "fixed",
+        bottom: 10,
+        left: 10,
+        width: 260,
+        background: "rgba(0,0,0,0.65)",
+        color: "white",
+        borderRadius: 2,
+        p: 1.2,
+        display: "flex",
+        flexDirection: "column",
+        gap: 1,
+        zIndex: 2000,
+      }}
+    >
+      <Typography sx={{ fontSize: "0.9rem", fontWeight: 600 }}>
+        Spectator Chat
+      </Typography>
+
+      <Box
+        sx={{
+          height: 150,
+          overflowY: "auto",
+          background: "rgba(255,255,255,0.15)",
+          p: 1,
+          borderRadius: 1
+        }}
+      >
+        {chatMessages.map((m, idx) => (
+          <Typography key={`${m.timestamp}-${idx}`} sx={{ fontSize: "0.8rem" }}>
+            <strong style={{ color: "lightblue" }}>{m.sender}:</strong>
+            <span style={{ marginLeft: 8 }}>{m.message}</span>
+            <span style={{ marginLeft: 8, color: "rgba(255,255,255,0.7)", fontSize: "0.75rem" }}>
+              {new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          </Typography>
+        ))}
+      </Box>
+    </Box>
+    </>
   );
 };
 

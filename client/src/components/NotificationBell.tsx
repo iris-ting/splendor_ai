@@ -17,6 +17,8 @@ import {
 import { notificationServiceClient, Notification } from '../services/notificationServiceClient';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { gameService } from '../services/gameService';
+import { useLocation } from "react-router-dom";
 
 const NotificationBell: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
@@ -24,6 +26,7 @@ const NotificationBell: React.FC = () => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const location = useLocation();
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -70,15 +73,42 @@ const NotificationBell: React.FC = () => {
     setAnchorEl(null);
   };
 
+  const handleJoinGame = async (gameId: string) => {
+    // For authenticated users, use their username; for guests, prompt for name
+    if (!isAuthenticated) {
+      // Store the game ID temporarily and open name modal
+      localStorage.setItem('pendingGameId', gameId);
+      return;
+    }
+
+    // For authenticated users, join directly
+    const nameToUse = user!.username;
+    const userId = user!.id;
+    try {
+      const result = await gameService.joinGame(gameId, nameToUse, userId);
+      localStorage.setItem('currentPlayerId', result.playerId);
+      navigate(`/lobby/${result.game.id}`);
+    } catch (error: any) {
+      console.error('Error joining game:', error);
+    } finally {
+    }
+  };
+
   const handleNotificationClick = async (notification: Notification) => {
     try {
       await notificationServiceClient.markAsRead(notification.id);
-      
-      // Navigate based on notification type
-      if (notification.data?.gameId) {
-        navigate(`/game/${notification.data.gameId}`);
-      } else if (notification.data?.lobbyId) {
-        navigate(`/lobby/${notification.data.lobbyId}`);
+
+      if (notification.type === 'game_invite') {
+        if (location.pathname === "/") {
+          handleJoinGame(notification.data.gameId);
+        }
+      } else {
+        // Navigate based on notification type
+        if (notification.data?.gameId) {
+          navigate(`/game/${notification.data.gameId}`);
+        } else if (notification.data?.lobbyId) {
+          navigate(`/lobby/${notification.data.lobbyId}`);
+        }
       }
       
       handleClose();
@@ -110,6 +140,7 @@ const NotificationBell: React.FC = () => {
       <IconButton
         color="inherit"
         onClick={handleClick}
+        data-testid="notification-button"
         sx={{ ml: 2 }}
       >
         <Badge badgeContent={unreadCount} color="error">
@@ -151,6 +182,7 @@ const NotificationBell: React.FC = () => {
           notifications.map((notification) => (
             <MenuItem
               key={notification.id}
+              data-testid={`notification-item-${notification.id}`}
               onClick={() => handleNotificationClick(notification)}
               sx={{
                 py: 1.5,

@@ -3,6 +3,10 @@ import { GameService } from '../services/gameService';
 import fs from 'fs';
 import path from 'path';
 
+// Track online users
+const onlineUsers: Map<string, { socketId: string; lastSeen: number }> = new Map();
+
+
 // Create a simple file logger for socket events
 const logsDir = path.join(__dirname, '../../logs');
 if (!fs.existsSync(logsDir)) {
@@ -30,9 +34,15 @@ export class GameSocketHandler {
       console.log(`Client connected: ${socket.id}`);
       logToFile(`Client connected: ${socket.id}`);
 
+      // track spectator joins on this socket to avoid duplicate join handling
+      if (!(socket as any).joinedSpectators) {
+        (socket as any).joinedSpectators = new Set<string>();
+      }
+
       socket.on('join-game', async (data) => {
         try {
           const { gameId, playerId } = data;
+          socket.data.playerId = playerId;
           console.log(`Player ${playerId} joining game ${gameId}`);
           logToFile(`Player ${playerId} joining game ${gameId}`);
           socket.join(gameId);
@@ -48,12 +58,69 @@ export class GameSocketHandler {
         }
       });
 
+      socket.on("join-spectator", async ({ gameId }) => {
+        try {
+          const joinedSet: Set<string> = (socket as any).joinedSpectators;
+          if (joinedSet.has(gameId)) {
+            console.log(`Ignored duplicate join-spectator from ${socket.id} for game ${gameId}`);
+            logToFile(`Ignored duplicate join-spectator from ${socket.id} for game ${gameId}`);
+            return;
+          }
+          joinedSet.add(gameId);
+
+          console.log(`Spectator joining game ${gameId}`);
+          logToFile(`Spectator joining game ${gameId}`);
+
+          socket.join(gameId);
+          // Send current game state immediately
+          const game = await this.gameService.getGame(gameId);
+          socket.emit("game-state", game);
+          // send spectator message history to the joining socket
+          const history = this.gameService.getSpectatorMessages(gameId);
+          socket.emit("spectator-history", history);
+          logToFile(`Spectator joined game ${gameId} successfully`);
+        } catch (error) {
+          console.error("Failed to join as spectator:", error);
+          logToFile(`Failed to join spectator: ${(error as Error).message}`);
+          socket.emit("error", { message: (error as Error).message });
+        }
+      });
+
+      socket.on("spectator-chat", ({ gameId, message, sender }) => {
+        console.log(`Spectator chat in ${gameId}: ${sender}: ${message}`);
+        logToFile(`Spectator chat in ${gameId}: ${sender}: ${message}`);
+
+        // persist message into history
+        try {
+          this.gameService.setSpectatorMessage(gameId, message, sender);
+        } catch (e) {
+          console.error("Failed to persist spectator message:", e);
+          logToFile(`Failed to persist spectator message: ${(e as Error).message}`);
+        }
+
+        // broadcast to everyone in this game room
+        try {
+          this.io.to(gameId).emit("spectator-chat", {
+            sender,
+            message,
+            timestamp: Date.now()
+          });
+        } catch (e) {
+          console.error("Failed to broadcast spectator chat:", e);
+          logToFile(`Failed to broadcast spectator chat: ${(e as Error).message}`);
+        }
+      });
+
       socket.on('leave-game', async (data) => {
         try {
           const { gameId, playerId } = data;
           console.log(`Player ${playerId} leaving game ${gameId}`);
           logToFile(`Player ${playerId} leaving game ${gameId}`);
           socket.leave(gameId);
+          // clean up spectator join tracking if present
+          if ((socket as any).joinedSpectators) {
+            (socket as any).joinedSpectators.delete(gameId);
+          }
 
           socket.to(gameId).emit('player-left', { playerId });
           logToFile(`Player ${playerId} left game ${gameId} successfully`);
@@ -74,6 +141,18 @@ export class GameSocketHandler {
 
           if (!gameId || !action) {
             throw new Error('Missing gameId or action');
+          }
+
+          // Block spectators: they have no socket.data.playerId
+          if (!socket.data || !socket.data.playerId) {
+            socket.emit("error", { message: "Spectators cannot perform game actions." });
+            return;
+          }
+
+          // Block forged playerId: payload.playerId must match the real identity
+          if (socket.data.playerId !== payload.playerId) {
+            socket.emit("error", { message: "Invalid player identity." });
+            return;
           }
 
           logToFile(`Game action received: ${action} from player ${payload.playerId || 'unknown'} in game ${gameId}`);
@@ -117,6 +196,9 @@ export class GameSocketHandler {
       socket.on('disconnect', () => {
         console.log(`Client disconnected: ${socket.id}`);
         logToFile(`Client disconnected: ${socket.id}`);
+        if ((socket as any).joinedSpectators) {
+          (socket as any).joinedSpectators.clear();
+        }
       });
     });
   }

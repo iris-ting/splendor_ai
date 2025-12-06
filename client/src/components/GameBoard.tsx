@@ -18,6 +18,7 @@ interface GameBoardProps {
   gameState: GameState;
   isCurrentPlayerTurn: boolean;
   onEndGame: () => void;
+  isSpectator?: boolean;
 }
 
 const GameBoard: React.FC<GameBoardProps> = ({
@@ -27,7 +28,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
   onTokenSelectionChange,
   gameState,
   isCurrentPlayerTurn,
-  onEndGame
+  onEndGame,
+  isSpectator = false
 }) => {
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [cardDialogOpen, setCardDialogOpen] = useState(false);
@@ -229,18 +231,18 @@ const GameBoard: React.FC<GameBoardProps> = ({
         <TokenBank
           tokens={board.tokens}
           selectedTokens={selectedTokens}
-          onTokenSelectionChange={onTokenSelectionChange}
+          onTokenSelectionChange={isSpectator ? () => {} : onTokenSelectionChange}
         />
         
         {/* Game Actions */}
         <GameActions
           selectedTokens={selectedTokens}
-          onAction={onCardAction}
-          isCurrentPlayerTurn={isCurrentPlayerTurn}
+          onAction={isSpectator ? () => {} : onCardAction}
+          isCurrentPlayerTurn={isSpectator ? false : isCurrentPlayerTurn}
         />
         
         {/* End Game Button */}
-        {gameState !== GameState.FINISHED && (
+        {gameState !== GameState.FINISHED && !isSpectator && (
           <Box>
             <Tooltip title="End this game for all players">
               <Button
@@ -296,7 +298,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   <GameCard
                     key={card.id}
                     card={card}
-                    onCardSelect={handleCardSelect}
+                    onCardSelect={isSpectator ? () => {} : handleCardSelect}
                   />
                 ))}
                 <DeckPlaceholder
@@ -310,13 +312,15 @@ const GameBoard: React.FC<GameBoardProps> = ({
       </Box>
 
       {/* Card Action Dialog */}
-      <CardActionDialog
-        open={cardDialogOpen}
-        card={selectedCard}
-        onClose={handleCardDialogClose}
-        onPurchase={handlePurchaseCard}
-        onReserve={handleReserveCard}
-      />
+      {!isSpectator && (
+        <CardActionDialog
+          open={cardDialogOpen}
+          card={selectedCard}
+          onClose={handleCardDialogClose}
+          onPurchase={handlePurchaseCard}
+          onReserve={handleReserveCard}
+        />
+      )}
     </Box>
   );
 };

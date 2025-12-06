@@ -141,6 +141,65 @@ export class DatabaseConnection {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
+
+    // Kyle: These code is written with the support from GenAI (GPT 5.1)
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS friends (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        friend_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE(user_id, friend_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (friend_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Sammy: Achievements table 
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS achievements (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        category TEXT NOT NULL,
+        icon TEXT,
+        points INTEGER NOT NULL DEFAULT 0,
+        condition_type TEXT NOT NULL,
+        condition_value INTEGER NOT NULL,
+        is_hidden INTEGER NOT NULL DEFAULT 0,
+        is_repeatable INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        UNIQUE(name)
+      )
+    `);
+
+    // tracks users have earned achievements
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS user_achievements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        achievement_id TEXT NOT NULL,
+        earned_at INTEGER NOT NULL,
+        progress_value INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (achievement_id) REFERENCES achievements(id) ON DELETE CASCADE,
+        UNIQUE(user_id, achievement_id)
+      )
+    `);
+
+    // tracks progress
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS achievement_progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        achievement_id TEXT NOT NULL,
+        current_progress INTEGER NOT NULL DEFAULT 0,
+        last_updated INTEGER NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (achievement_id) REFERENCES achievements(id) ON DELETE CASCADE,
+        UNIQUE(user_id, achievement_id)
+      )
+    `);
   }
 
   public query(sql: string, params?: any[]): any[] {
